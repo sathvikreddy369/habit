@@ -150,7 +150,11 @@ class StepSyncCoordinator(
                 }
 
                 val existing = habitRecordRepository.getRecord(stepsHabitEntity.id, dateString)
-                if (existing != null && existing.syncSource != SYNC_SOURCE_HEALTH_CONNECT) {
+                val isEmptyZeroPlaceholder = existing != null &&
+                    existing.actualValue == 0.0 &&
+                    existing.status == HabitRecordStatus.PARTIAL.name &&
+                    existing.notes.isNullOrBlank()
+                if (existing != null && existing.syncSource != SYNC_SOURCE_HEALTH_CONNECT && !isEmptyZeroPlaceholder) {
                     userPreferences.updateHealthSyncResult(
                         timestamp = nowEpochMillis,
                         status = STATUS_MANUAL_PRESERVED,
