@@ -85,5 +85,19 @@ data class HabitRecordEntity(
      * "DONE", "PARTIAL", "SKIPPED", "MISSED"
      */
     @ColumnInfo(name = "status", defaultValue = "'DONE'")
-    val status: String = if (isCompleted) "DONE" else "PARTIAL"
+    val status: String = if (isCompleted) "DONE" else "PARTIAL",
+
+    /**
+     * Origin of this record's value:
+     * - null: Manually entered or edited by the user (protected from auto-sync overwrites)
+     * - "HEALTH_CONNECT": Automatically imported via Health Connect
+     */
+    @ColumnInfo(name = "sync_source", defaultValue = "NULL")
+    val syncSource: String? = null,
+
+    /**
+     * UTC epoch milliseconds when this record was last updated by automatic sync.
+     */
+    @ColumnInfo(name = "last_synced_at", defaultValue = "NULL")
+    val lastSyncedAt: Long? = null
 )

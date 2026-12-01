@@ -43,6 +43,9 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_GOAL_ID = "extra_goal_id"
         const val EXTRA_GOAL_TITLE = "extra_goal_title"
         const val EXTRA_GOAL_NOTES = "extra_goal_notes"
+
+        const val ACTION_HEALTH_STEP_SYNC = "com.habit1.app.ACTION_HEALTH_STEP_SYNC"
+        const val EXTRA_STEP_SYNC_CHECKPOINT = "extra_step_sync_checkpoint"
     }
 
     private val evaluateSchedule = EvaluateScheduleUseCase()
@@ -55,6 +58,7 @@ class AlarmReceiver : BroadcastReceiver() {
             ACTION_GOAL_REMINDER -> handleGoalReminder(context, intent)
             ACTION_HABIT_REMINDER -> handleHabitReminder(context, intent)
             ACTION_EVENING_DIGEST -> handleEveningDigest(context)
+            ACTION_HEALTH_STEP_SYNC -> handleHealthStepSync(context, intent)
         }
     }
 
@@ -220,6 +224,40 @@ class AlarmReceiver : BroadcastReceiver() {
                     LocalTime.of(21, 0)
                 }
                 container.eveningDigestScheduler.scheduleDigest(digestTime, zoneId)
+            } catch (t: Throwable) {
+                t.printStackTrace()
+            } finally {
+                pendingResult?.finish()
+            }
+        }
+    }
+
+    private fun handleHealthStepSync(context: Context, intent: Intent) {
+        val checkpointName = intent.getStringExtra(EXTRA_STEP_SYNC_CHECKPOINT)
+        val checkpoint = com.habit1.app.platform.health.StepSyncCheckpoint.fromName(checkpointName)
+            ?: return
+
+        val pendingResult = goAsync()
+        val app = context.applicationContext as? HabitApplication
+        if (app == null) {
+            pendingResult?.finish()
+            return
+        }
+
+        val container = app.container
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val zoneId = ZoneId.systemDefault()
+                val prefs = container.userPreferences.userPreferencesFlow.first()
+                if (!prefs.healthSyncEnabled) {
+                    container.stepSyncScheduler.cancelAllCheckpoints()
+                    return@launch
+                }
+
+                val targetDate = DateTimeUtils.today(zoneId).plusDays(checkpoint.targetOffsetDays)
+                container.stepSyncCoordinator.syncDate(targetDate, zoneId)
+                // Reschedule this checkpoint for tomorrow
+                container.stepSyncScheduler.scheduleCheckpoint(checkpoint, zoneId)
             } catch (t: Throwable) {
                 t.printStackTrace()
             } finally {

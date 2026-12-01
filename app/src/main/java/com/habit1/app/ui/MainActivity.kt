@@ -420,7 +420,10 @@ class MainActivity : FragmentActivity() {
                                             eveningDigestScheduler = app.container.eveningDigestScheduler,
                                             biometricAuthManager = app.container.biometricAuthManager,
                                             appLockManager = app.container.appLockManager,
-                                            appContext = applicationContext
+                                            appContext = applicationContext,
+                                            healthConnectStepClient = app.container.healthConnectStepClient,
+                                            stepSyncScheduler = app.container.stepSyncScheduler,
+                                            stepSyncCoordinator = app.container.stepSyncCoordinator
                                         )
                                     )
                                     com.habit1.app.ui.settings.SettingsScreen(

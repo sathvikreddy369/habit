@@ -273,7 +273,10 @@ class RecordHabitProgressUseCase(
             isCompleted = newIsCompleted,
             notes = notesToSave,
             recordedAt = System.currentTimeMillis(),
-            status = newStatus
+            status = newStatus,
+            // Manual updates always claim ownership and protect against auto-sync overwrites
+            syncSource = null,
+            lastSyncedAt = null
         )
 
         habitRecordRepository.recordProgress(recordToSave)

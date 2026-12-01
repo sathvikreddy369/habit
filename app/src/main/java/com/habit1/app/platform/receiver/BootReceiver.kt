@@ -6,6 +6,7 @@ import android.content.Intent
 import com.habit1.app.HabitApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
@@ -39,7 +40,12 @@ class BootReceiver : BroadcastReceiver() {
                 val coordinator = app.container.reminderCoordinator
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        coordinator.reconcileAllReminders(ZoneId.systemDefault())
+                        val zoneId = ZoneId.systemDefault()
+                        coordinator.reconcileAllReminders(zoneId)
+                        val prefs = app.container.userPreferences.userPreferencesFlow.first()
+                        if (prefs.healthSyncEnabled) {
+                            app.container.stepSyncScheduler.scheduleAllCheckpoints(zoneId)
+                        }
                     } catch (t: Throwable) {
                         t.printStackTrace()
                     } finally {

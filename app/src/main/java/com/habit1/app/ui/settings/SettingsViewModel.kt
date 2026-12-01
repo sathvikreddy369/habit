@@ -28,7 +28,13 @@ import kotlinx.coroutines.launch
 
 import com.habit1.app.core.util.DateTimeUtils
 import com.habit1.app.data.local.preferences.UserPreferencesDataStore
+import com.habit1.app.domain.health.StepSyncCoordinator
+import com.habit1.app.domain.health.StepSyncOutcome
 import com.habit1.app.domain.model.AppLockTimeout
+import com.habit1.app.platform.health.AndroidHealthConnectStepClient
+import com.habit1.app.platform.health.HealthConnectAvailability
+import com.habit1.app.platform.health.HealthConnectStepClient
+import com.habit1.app.platform.health.StepSyncScheduler
 import com.habit1.app.platform.reminder.EveningDigestScheduler
 import com.habit1.app.platform.security.AppLockManager
 import com.habit1.app.platform.security.BiometricAuthManager
@@ -61,7 +67,19 @@ data class SettingsUiState(
     val selectedHabitIds: Set<String> = emptySet(),
     val exportStartDate: LocalDate? = null,
     val exportEndDate: LocalDate? = null,
-    val exportFormat: ExportFormat = ExportFormat.CSV
+    val exportFormat: ExportFormat = ExportFormat.CSV,
+
+    // Health Connect Step Sync State
+    val healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.NOT_SUPPORTED,
+    val healthSyncEnabled: Boolean = false,
+    val healthStepPermissionGranted: Boolean = false,
+    val healthBackgroundPermissionGranted: Boolean = false,
+    val healthSyncLastTimestamp: Long? = null,
+    val healthSyncLastStatus: String? = null,
+    val healthSyncLastSteps: Long? = null,
+    val healthSyncLastTargetDate: String? = null,
+    val isSyncingSteps: Boolean = false,
+    val hasActiveStepsHabit: Boolean = false
 )
 
 class SettingsViewModel(
@@ -73,7 +91,10 @@ class SettingsViewModel(
     private val eveningDigestScheduler: EveningDigestScheduler? = null,
     private val biometricAuthManager: BiometricAuthManager? = null,
     private val appLockManager: AppLockManager? = null,
-    private val appContext: Context? = null
+    private val appContext: Context? = null,
+    private val healthConnectStepClient: HealthConnectStepClient? = null,
+    private val stepSyncScheduler: StepSyncScheduler? = null,
+    private val stepSyncCoordinator: StepSyncCoordinator? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -92,13 +113,134 @@ class SettingsViewModel(
                         appLockEnabled = prefs.appLockEnabled,
                         appLockTimeout = AppLockTimeout.fromName(prefs.appLockTimeout),
                         canAuthenticate = canAuth,
-                        isDeviceSecure = isSecure
+                        isDeviceSecure = isSecure,
+                        healthSyncEnabled = prefs.healthSyncEnabled,
+                        healthSyncLastTimestamp = prefs.healthSyncLastTimestamp,
+                        healthSyncLastStatus = prefs.healthSyncLastStatus,
+                        healthSyncLastSteps = prefs.healthSyncLastSteps,
+                        healthSyncLastTargetDate = prefs.healthSyncLastTargetDate
                     )
                 }
             }
         }
         refreshStorageUsage()
         loadHabitsForExport()
+        refreshHealthConnectStatus()
+    }
+
+    fun refreshHealthConnectStatus() {
+        val client = healthConnectStepClient ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val availability = client.getSdkStatus()
+            val hasStepPerm = if (availability == HealthConnectAvailability.AVAILABLE) {
+                client.hasStepPermission()
+            } else {
+                false
+            }
+            val hasBgPerm = if (availability == HealthConnectAvailability.AVAILABLE) {
+                client.hasBackgroundReadPermission()
+            } else {
+                false
+            }
+            val hasStepsHabit = stepSyncCoordinator?.findStepsHabit() != null
+            val prefs = userPreferences.userPreferencesFlow.first()
+            if (prefs.healthSyncEnabled && !hasStepPerm) {
+                // Permission was revoked externally: gracefully disable auto-sync
+                userPreferences.updateHealthSyncEnabled(false)
+                stepSyncScheduler?.cancelAllCheckpoints()
+            }
+            _uiState.update {
+                it.copy(
+                    healthConnectAvailability = availability,
+                    healthStepPermissionGranted = hasStepPerm,
+                    healthBackgroundPermissionGranted = hasBgPerm,
+                    hasActiveStepsHabit = hasStepsHabit
+                )
+            }
+        }
+    }
+
+    fun getRequiredHealthPermissions(): Set<String> {
+        return healthConnectStepClient?.getRequiredPermissions()
+            ?: setOf(AndroidHealthConnectStepClient.STEP_READ_PERMISSION)
+    }
+
+    fun onHealthPermissionsResult(grantedPermissions: Set<String>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val client = healthConnectStepClient
+            val hasStepPerm = client?.hasStepPermission()
+                ?: (AndroidHealthConnectStepClient.STEP_READ_PERMISSION in grantedPermissions)
+            val hasBgPerm = client?.hasBackgroundReadPermission() ?: false
+
+            if (hasStepPerm) {
+                userPreferences.updateHealthSyncEnabled(true)
+                stepSyncScheduler?.scheduleAllCheckpoints()
+                _uiState.update {
+                    it.copy(
+                        healthStepPermissionGranted = true,
+                        healthBackgroundPermissionGranted = hasBgPerm,
+                        healthSyncEnabled = true
+                    )
+                }
+                syncStepsNow()
+            } else {
+                userPreferences.updateHealthSyncEnabled(false)
+                stepSyncScheduler?.cancelAllCheckpoints()
+                _uiState.update {
+                    it.copy(
+                        healthStepPermissionGranted = false,
+                        healthBackgroundPermissionGranted = false,
+                        healthSyncEnabled = false,
+                        errorMessage = "Health Connect step-reading permission is required to sync steps."
+                    )
+                }
+            }
+        }
+    }
+
+    fun disconnectHealthSync() {
+        viewModelScope.launch(Dispatchers.IO) {
+            userPreferences.updateHealthSyncEnabled(false)
+            stepSyncScheduler?.cancelAllCheckpoints()
+            _uiState.update {
+                it.copy(
+                    healthSyncEnabled = false,
+                    exportSuccessMessage = "Automatic step sync disabled."
+                )
+            }
+        }
+    }
+
+    fun syncStepsNow() {
+        val coordinator = stepSyncCoordinator ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isSyncingSteps = true) }
+            val outcome = coordinator.syncTodayAndYesterday()
+            val hasStepsHabit = coordinator.findStepsHabit() != null
+            val message = when (outcome) {
+                is StepSyncOutcome.Synced -> "Synced ${outcome.steps} steps for ${outcome.date}."
+                is StepSyncOutcome.SkippedManualOverride -> "Manual step entry (${outcome.preservedValue.toLong()}) preserved for ${outcome.date}."
+                is StepSyncOutcome.NoStepsData -> "No step records found in Health Connect for ${outcome.date}."
+                is StepSyncOutcome.NoStepsHabit -> "No active quantitative Steps habit found."
+                is StepSyncOutcome.PermissionDenied -> "Step permission not granted in Health Connect."
+                is StepSyncOutcome.BackgroundPermissionDenied -> "Background read permission not granted."
+                is StepSyncOutcome.Unavailable -> "Health Connect is unavailable on this device."
+                is StepSyncOutcome.Failed -> outcome.message
+                StepSyncOutcome.SkippedFutureDate, StepSyncOutcome.SkippedPreStartDate -> null
+            }
+            val isError = outcome is StepSyncOutcome.PermissionDenied ||
+                outcome is StepSyncOutcome.Unavailable ||
+                outcome is StepSyncOutcome.Failed ||
+                outcome is StepSyncOutcome.NoStepsHabit
+            _uiState.update {
+                it.copy(
+                    isSyncingSteps = false,
+                    hasActiveStepsHabit = hasStepsHabit,
+                    exportSuccessMessage = if (!isError) message else null,
+                    errorMessage = if (isError) message else null
+                )
+            }
+        }
     }
 
     fun refreshStorageUsage() {
@@ -395,7 +537,10 @@ class SettingsViewModel(
         private val eveningDigestScheduler: EveningDigestScheduler? = null,
         private val biometricAuthManager: BiometricAuthManager? = null,
         private val appLockManager: AppLockManager? = null,
-        private val appContext: Context? = null
+        private val appContext: Context? = null,
+        private val healthConnectStepClient: HealthConnectStepClient? = null,
+        private val stepSyncScheduler: StepSyncScheduler? = null,
+        private val stepSyncCoordinator: StepSyncCoordinator? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -408,7 +553,10 @@ class SettingsViewModel(
                 eveningDigestScheduler = eveningDigestScheduler,
                 biometricAuthManager = biometricAuthManager,
                 appLockManager = appLockManager,
-                appContext = appContext
+                appContext = appContext,
+                healthConnectStepClient = healthConnectStepClient,
+                stepSyncScheduler = stepSyncScheduler,
+                stepSyncCoordinator = stepSyncCoordinator
             ) as T
         }
     }

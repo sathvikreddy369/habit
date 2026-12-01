@@ -44,6 +44,9 @@ interface AppContainer {
     val computeGlobalAnalyticsUseCase: com.habit1.app.domain.usecase.ComputeGlobalAnalyticsUseCase
     val biometricAuthManager: com.habit1.app.platform.security.BiometricAuthManager
     val appLockManager: com.habit1.app.platform.security.AppLockManager
+    val healthConnectStepClient: com.habit1.app.platform.health.HealthConnectStepClient
+    val stepSyncScheduler: com.habit1.app.platform.health.StepSyncScheduler
+    val stepSyncCoordinator: com.habit1.app.domain.health.StepSyncCoordinator
 }
 
 /**
@@ -151,5 +154,23 @@ class DefaultAppContainer(
 
     override val appLockManager: com.habit1.app.platform.security.AppLockManager by lazy {
         com.habit1.app.platform.security.AppLockManagerImpl(userPreferences)
+    }
+
+    override val healthConnectStepClient: com.habit1.app.platform.health.HealthConnectStepClient by lazy {
+        com.habit1.app.platform.health.AndroidHealthConnectStepClient(context)
+    }
+
+    override val stepSyncScheduler: com.habit1.app.platform.health.StepSyncScheduler by lazy {
+        com.habit1.app.platform.health.AlarmManagerStepSyncScheduler(context)
+    }
+
+    override val stepSyncCoordinator: com.habit1.app.domain.health.StepSyncCoordinator by lazy {
+        com.habit1.app.domain.health.StepSyncCoordinator(
+            habitRepository = habitRepository,
+            habitRecordRepository = habitRecordRepository,
+            stepClient = healthConnectStepClient,
+            userPreferences = userPreferences,
+            reminderCoordinator = reminderCoordinator
+        )
     }
 }

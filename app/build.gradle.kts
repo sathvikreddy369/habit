@@ -125,6 +125,9 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.3")
 
+    // Health Connect (Step Sync)
+    implementation("androidx.health.connect:connect-client:1.1.0-alpha11")
+
     // Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")

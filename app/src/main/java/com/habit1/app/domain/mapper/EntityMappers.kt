@@ -131,7 +131,9 @@ object EntityMappers {
             unit = unit,
             status = domainStatus,
             notes = notes,
-            recordedAt = Instant.ofEpochMilli(recordedAt)
+            recordedAt = Instant.ofEpochMilli(recordedAt),
+            syncSource = syncSource,
+            lastSyncedAt = lastSyncedAt?.let { Instant.ofEpochMilli(it) }
         )
     }
 
@@ -147,7 +149,9 @@ object EntityMappers {
             status = status.name,
             isCompleted = (status == HabitRecordStatus.DONE),
             notes = notes,
-            recordedAt = recordedAt.toEpochMilli()
+            recordedAt = recordedAt.toEpochMilli(),
+            syncSource = syncSource,
+            lastSyncedAt = lastSyncedAt?.toEpochMilli()
         )
     }
 

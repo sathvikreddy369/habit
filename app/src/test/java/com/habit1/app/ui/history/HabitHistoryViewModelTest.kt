@@ -115,6 +115,7 @@ class HabitHistoryViewModelTest {
             zoneId = fixedZone,
             coroutineScope = CoroutineScope(testDispatcher)
         )
+        viewModel.onEvent(HabitHistoryUiEvent.SelectPreset(HeatmapRangePreset.ALL_TIME))
 
         viewModel.uiState.test {
             var state = awaitItem()

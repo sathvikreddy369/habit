@@ -24,7 +24,9 @@ data class HabitRecord(
     val isCompleted: Boolean = true,
     val notes: String? = null,
     val recordedAt: Instant,
-    val status: HabitRecordStatus = if (isCompleted) HabitRecordStatus.DONE else HabitRecordStatus.PARTIAL
+    val status: HabitRecordStatus = if (isCompleted) HabitRecordStatus.DONE else HabitRecordStatus.PARTIAL,
+    val syncSource: String? = null,
+    val lastSyncedAt: Instant? = null
 ) {
     constructor(
         id: String,
@@ -36,7 +38,9 @@ data class HabitRecord(
         unit: String? = null,
         status: HabitRecordStatus,
         notes: String? = null,
-        recordedAt: Instant
+        recordedAt: Instant,
+        syncSource: String? = null,
+        lastSyncedAt: Instant? = null
     ) : this(
         id = id,
         habitId = habitId,
@@ -48,6 +52,8 @@ data class HabitRecord(
         isCompleted = (status == HabitRecordStatus.DONE),
         notes = notes,
         recordedAt = recordedAt,
-        status = status
+        status = status,
+        syncSource = syncSource,
+        lastSyncedAt = lastSyncedAt
     )
 }

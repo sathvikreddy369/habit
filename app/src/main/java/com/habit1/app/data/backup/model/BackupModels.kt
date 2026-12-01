@@ -74,7 +74,9 @@ data class HabitRecordBackupDto(
     val unit: String? = null,
     val measurementType: String,
     val notes: String? = null,
-    val recordedAt: Long
+    val recordedAt: Long,
+    val syncSource: String? = null,
+    val lastSyncedAt: Long? = null
 )
 
 @Serializable
@@ -157,7 +159,9 @@ fun HabitRecordEntity.toBackupDto(): HabitRecordBackupDto = HabitRecordBackupDto
     unit = unit,
     measurementType = measurementType,
     notes = notes,
-    recordedAt = recordedAt
+    recordedAt = recordedAt,
+    syncSource = syncSource,
+    lastSyncedAt = lastSyncedAt
 )
 
 fun HabitRecordBackupDto.toEntity(): HabitRecordEntity = HabitRecordEntity(
@@ -170,7 +174,9 @@ fun HabitRecordBackupDto.toEntity(): HabitRecordEntity = HabitRecordEntity(
     unit = unit,
     measurementType = measurementType,
     notes = notes,
-    recordedAt = recordedAt
+    recordedAt = recordedAt,
+    syncSource = syncSource,
+    lastSyncedAt = lastSyncedAt
 )
 
 fun DailyGoalEntity.toBackupDto(): DailyGoalBackupDto = DailyGoalBackupDto(

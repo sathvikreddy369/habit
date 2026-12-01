@@ -64,13 +64,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habit1.app.data.backup.BackupPreviewInfo
 import com.habit1.app.data.backup.RestoreMode
 import com.habit1.app.data.export.ExportFormat
 import com.habit1.app.domain.model.AppLockTimeout
+import com.habit1.app.platform.health.HealthConnectAvailability
 import com.habit1.app.ui.components.DataExportDialog
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -127,6 +132,12 @@ fun SettingsScreen(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { /* Permission result handled */ }
+
+    val healthPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { grantedPermissions ->
+        viewModel.onHealthPermissionsResult(grantedPermissions)
+    }
 
     val appVersion = remember {
         try {
@@ -493,6 +504,155 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // 3.5. HEALTH CONNECT STEP SYNC SECTION
+                SettingsSectionHeader(title = "STEP SYNC (HEALTH CONNECT)")
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val isAvailable = uiState.healthConnectAvailability == HealthConnectAvailability.AVAILABLE
+                        val isConnected = isAvailable && uiState.healthStepPermissionGranted && uiState.healthSyncEnabled
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Samsung Health Step Sync",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                val statusSummary = when {
+                                    uiState.healthConnectAvailability == HealthConnectAvailability.UPDATE_REQUIRED ->
+                                        "Health Connect needs an update or installation to sync steps."
+                                    !isAvailable ->
+                                        "Health Connect is unavailable on this device."
+                                    isConnected ->
+                                        "Connected • Auto-sync at 9:00 PM, 10:30 PM & 12:05 AM."
+                                    uiState.healthStepPermissionGranted ->
+                                        "Permission granted • Auto-sync paused."
+                                    else ->
+                                        "Not connected • Reads daily aggregated steps into your Steps habit."
+                                }
+                                Text(
+                                    text = statusSummary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Icon(
+                                imageVector = if (isConnected) Icons.Default.CheckCircle else Icons.Default.Info,
+                                contentDescription = null,
+                                tint = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        if (isConnected && !uiState.healthBackgroundPermissionGranted) {
+                            Text(
+                                text = "Background step permission not granted — scheduled syncs may require opening the app.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        if (isConnected && !uiState.hasActiveStepsHabit) {
+                            Text(
+                                text = "No active quantitative Steps habit found. Create a Steps habit to record synced counts.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        uiState.healthSyncLastTimestamp?.let { ts ->
+                            val formattedTime = remember(ts) {
+                                Instant.ofEpochMilli(ts)
+                                    .atZone(ZoneId.systemDefault())
+                                    .format(DateTimeFormatter.ofPattern("MMM d, h:mm a"))
+                            }
+                            val stepsInfo = uiState.healthSyncLastSteps?.let { " • $it steps" }.orEmpty()
+                            val statusLabel = when (uiState.healthSyncLastStatus) {
+                                "SUCCESS" -> "Synced$stepsInfo"
+                                "MANUAL_PRESERVED" -> "Manual entry preserved"
+                                "ZERO_STEPS" -> "0 steps recorded"
+                                "NO_STEPS_HABIT" -> "No Steps habit"
+                                "PERMISSION_DENIED", "BACKGROUND_DENIED" -> "Permission needed"
+                                "UNAVAILABLE" -> "Unavailable"
+                                "FAILED" -> "Sync failed"
+                                else -> uiState.healthSyncLastStatus ?: "Checked"
+                            }
+                            Text(
+                                text = "Last check ($formattedTime): $statusLabel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (uiState.healthConnectAvailability == HealthConnectAvailability.UPDATE_REQUIRED) {
+                            OutlinedButton(
+                                onClick = {
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                        data = Uri.parse("market://details?id=com.google.android.apps.healthdata")
+                                        setPackage("com.android.vending")
+                                    }
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (_: Exception) {
+                                        viewModel.refreshHealthConnectStatus()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Install / Update Health Connect")
+                            }
+                        } else if (isAvailable && !isConnected) {
+                            Button(
+                                onClick = {
+                                    healthPermissionLauncher.launch(viewModel.getRequiredHealthPermissions())
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Connect to Health Connect")
+                            }
+                        } else if (isConnected) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { viewModel.syncStepsNow() },
+                                    enabled = !uiState.isSyncingSteps,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    if (uiState.isSyncingSteps) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Text("Sync Now")
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.disconnectHealthSync() },
+                                    enabled = !uiState.isSyncingSteps,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Disconnect")
+                                }
                             }
                         }
                     }
