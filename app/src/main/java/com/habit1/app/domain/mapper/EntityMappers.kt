@@ -82,6 +82,8 @@ object EntityMappers {
             categoryId = categoryId,
             isCurrentlyPaused = isCurrentlyPaused,
             archivedAt = archivedAt?.let { Instant.ofEpochMilli(it) },
+            routineSlot = com.habit1.app.domain.model.RoutineSlot.fromString(routineSlot),
+            stackCue = stackCue,
             createdAt = createdInstant,
             updatedAt = Instant.ofEpochMilli(updatedAt)
         )
@@ -114,6 +116,8 @@ object EntityMappers {
             categoryId = categoryId,
             isCurrentlyPaused = isCurrentlyPaused,
             archivedAt = archivedAt?.toEpochMilli(),
+            routineSlot = routineSlot.name,
+            stackCue = stackCue,
             createdAt = createdAt.toEpochMilli(),
             updatedAt = updatedAt.toEpochMilli()
         )

@@ -12,4 +12,6 @@ sealed interface Screen {
     data object History : Screen
     data class HabitHistory(val habitId: String) : Screen
     data object Settings : Screen
+    data object CustomReminders : Screen
+    data object Revisions : Screen
 }

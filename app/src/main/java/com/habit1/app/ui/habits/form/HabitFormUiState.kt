@@ -32,6 +32,8 @@ data class HabitFormUiState(
     val startDate: LocalDate = LocalDate.now(),
     val categoryId: String? = null,
     val categories: List<com.habit1.app.domain.model.Category> = emptyList(),
+    val routineSlot: com.habit1.app.domain.model.RoutineSlot = com.habit1.app.domain.model.RoutineSlot.ANYTIME,
+    val stackCue: String = "",
     val errors: Set<HabitValidationError> = emptySet(),
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,

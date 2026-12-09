@@ -5,6 +5,8 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateRequest
@@ -36,6 +38,16 @@ interface HealthConnectStepClient {
         date: LocalDate,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): StepReadResult
+
+    suspend fun readSleepMinutes(
+        date: LocalDate,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Long? = null
+
+    suspend fun readExerciseMinutes(
+        date: LocalDate,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Long? = null
 }
 
 class AndroidHealthConnectStepClient(
@@ -45,6 +57,8 @@ class AndroidHealthConnectStepClient(
     companion object {
         const val SAMSUNG_HEALTH_PACKAGE = "com.sec.android.app.shealth"
         val STEP_READ_PERMISSION: String = HealthPermission.getReadPermission(StepsRecord::class)
+        val SLEEP_READ_PERMISSION: String = HealthPermission.getReadPermission(SleepSessionRecord::class)
+        val EXERCISE_READ_PERMISSION: String = HealthPermission.getReadPermission(ExerciseSessionRecord::class)
         val BACKGROUND_READ_PERMISSION: String = HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
     }
 
@@ -79,9 +93,9 @@ class AndroidHealthConnectStepClient(
             false
         }
         return if (supportsBackground) {
-            setOf(STEP_READ_PERMISSION, BACKGROUND_READ_PERMISSION)
+            setOf(STEP_READ_PERMISSION, SLEEP_READ_PERMISSION, EXERCISE_READ_PERMISSION, BACKGROUND_READ_PERMISSION)
         } else {
-            setOf(STEP_READ_PERMISSION)
+            setOf(STEP_READ_PERMISSION, SLEEP_READ_PERMISSION, EXERCISE_READ_PERMISSION)
         }
     }
 
@@ -167,6 +181,46 @@ class AndroidHealthConnectStepClient(
             }
         } catch (e: Exception) {
             StepReadResult.Failure(e.message ?: "Failed to read steps from Health Connect")
+        }
+    }
+
+    override suspend fun readSleepMinutes(date: LocalDate, zoneId: ZoneId): Long? {
+        val client = getClientOrNull() ?: return null
+        return try {
+            val granted = client.permissionController.getGrantedPermissions()
+            if (SLEEP_READ_PERMISSION !in granted) return null
+
+            val startTime = date.minusDays(1).atTime(18, 0).atZone(zoneId).toInstant()
+            val endTime = date.atTime(18, 0).atZone(zoneId).toInstant()
+            val response = client.aggregate(
+                AggregateRequest(
+                    metrics = setOf(SleepSessionRecord.SLEEP_DURATION_TOTAL),
+                    timeRangeFilter = TimeRangeFilter.between(startTime, endTime)
+                )
+            )
+            response[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes()?.coerceAtLeast(0L)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override suspend fun readExerciseMinutes(date: LocalDate, zoneId: ZoneId): Long? {
+        val client = getClientOrNull() ?: return null
+        return try {
+            val granted = client.permissionController.getGrantedPermissions()
+            if (EXERCISE_READ_PERMISSION !in granted) return null
+
+            val startTime = date.atStartOfDay(zoneId).toInstant()
+            val endTime = date.plusDays(1).atStartOfDay(zoneId).toInstant()
+            val response = client.aggregate(
+                AggregateRequest(
+                    metrics = setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL),
+                    timeRangeFilter = TimeRangeFilter.between(startTime, endTime)
+                )
+            )
+            response[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes()?.coerceAtLeast(0L)
+        } catch (_: Exception) {
+            null
         }
     }
 }

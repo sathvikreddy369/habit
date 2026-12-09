@@ -79,7 +79,29 @@ data class SettingsUiState(
     val healthSyncLastSteps: Long? = null,
     val healthSyncLastTargetDate: String? = null,
     val isSyncingSteps: Boolean = false,
-    val hasActiveStepsHabit: Boolean = false
+    val hasActiveStepsHabit: Boolean = false,
+
+    // Auto-Backup & Encrypted Backup State
+    val autoBackupEnabled: Boolean = false,
+    val autoBackupTreeUri: String? = null,
+    val autoBackupLastTimestamp: Long? = null,
+    val pendingEncryptedRestoreUri: Uri? = null,
+    val showEncryptPassphraseDialog: Boolean = false,
+    val pendingExportUriForEncryption: Uri? = null,
+
+    // Precision Appearance & LeetCode Sync
+    val accentColorHex: String = "#FF2D2D",
+    val precisionDotMatrix: Boolean = true,
+    val leetcodeSyncEnabled: Boolean = false,
+    val leetcodeUsername: String = "",
+    val leetcodeAutoComplete: Boolean = true,
+    val leetcodeLastPotdTitle: String? = null,
+    val leetcodeLastPotdDifficulty: String? = null,
+    val leetcodeLastPotdSolved: Boolean = false,
+    val leetcodeLastCheckEpochMillis: Long? = null,
+    val leetcodeLastCheckStatus: String? = null,
+    val isSyncingLeetCode: Boolean = false,
+    val networkAuditEntries: List<com.habit1.app.domain.leetcode.NetworkAuditEntry> = emptyList()
 )
 
 class SettingsViewModel(
@@ -94,7 +116,10 @@ class SettingsViewModel(
     private val appContext: Context? = null,
     private val healthConnectStepClient: HealthConnectStepClient? = null,
     private val stepSyncScheduler: StepSyncScheduler? = null,
-    private val stepSyncCoordinator: StepSyncCoordinator? = null
+    private val stepSyncCoordinator: StepSyncCoordinator? = null,
+    private val autoBackupScheduler: com.habit1.app.platform.reminder.AutoBackupScheduler? = null,
+    private val leetCodeSyncCoordinator: com.habit1.app.domain.leetcode.LeetCodeSyncCoordinator? = null,
+    private val leetCodeSyncScheduler: com.habit1.app.platform.network.LeetCodeSyncScheduler? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -118,7 +143,24 @@ class SettingsViewModel(
                         healthSyncLastTimestamp = prefs.healthSyncLastTimestamp,
                         healthSyncLastStatus = prefs.healthSyncLastStatus,
                         healthSyncLastSteps = prefs.healthSyncLastSteps,
-                        healthSyncLastTargetDate = prefs.healthSyncLastTargetDate
+                        healthSyncLastTargetDate = prefs.healthSyncLastTargetDate,
+                        autoBackupEnabled = prefs.autoBackupEnabled,
+                        autoBackupTreeUri = prefs.autoBackupTreeUri,
+                        autoBackupLastTimestamp = prefs.autoBackupLastTimestamp,
+                        accentColorHex = prefs.accentColorHex,
+                        precisionDotMatrix = prefs.precisionDotMatrix,
+                        leetcodeSyncEnabled = prefs.leetcodeSyncEnabled,
+                        leetcodeUsername = prefs.leetcodeUsername,
+                        leetcodeAutoComplete = prefs.leetcodeAutoComplete,
+                        leetcodeLastPotdTitle = prefs.leetcodeLastPotdTitle,
+                        leetcodeLastPotdDifficulty = prefs.leetcodeLastPotdDifficulty,
+                        leetcodeLastPotdSolved = prefs.leetcodeLastPotdSolved,
+                        leetcodeLastCheckEpochMillis = prefs.leetcodeLastCheckEpochMillis,
+                        leetcodeLastCheckStatus = prefs.leetcodeLastCheckStatus,
+                        networkAuditEntries = runCatching {
+                            kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                                .decodeFromString<List<com.habit1.app.domain.leetcode.NetworkAuditEntry>>(prefs.networkAuditLogJson)
+                        }.getOrDefault(emptyList())
                     )
                 }
             }
@@ -427,15 +469,24 @@ class SettingsViewModel(
         }
     }
 
-    fun exportBackup(uri: Uri) {
+    fun exportBackup(uri: Uri, passphrase: String? = null) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isExporting = true, errorMessage = null, exportSuccessMessage = null) }
-            val result = backupRepository.exportBackup(uri)
+            _uiState.update {
+                it.copy(
+                    isExporting = true,
+                    showEncryptPassphraseDialog = false,
+                    pendingExportUriForEncryption = null,
+                    errorMessage = null,
+                    exportSuccessMessage = null
+                )
+            }
+            val result = backupRepository.exportBackup(uri, passphrase)
             result.onSuccess { summary ->
+                val encLabel = if (!passphrase.isNullOrBlank()) " (AES-256 encrypted)" else ""
                 _uiState.update {
                     it.copy(
                         isExporting = false,
-                        exportSuccessMessage = "Backup exported successfully (${summary.habitsCount} habits, ${summary.recordsCount} records, ${summary.goalsCount} goals)."
+                        exportSuccessMessage = "Backup exported$encLabel (${summary.habitsCount} habits, ${summary.recordsCount} records, ${summary.goalsCount} goals)."
                     )
                 }
             }.onFailure { error ->
@@ -449,6 +500,24 @@ class SettingsViewModel(
         }
     }
 
+    fun requestExportPassphraseOrPlain(uri: Uri) {
+        _uiState.update {
+            it.copy(
+                showEncryptPassphraseDialog = true,
+                pendingExportUriForEncryption = uri
+            )
+        }
+    }
+
+    fun dismissEncryptPassphraseDialog() {
+        _uiState.update {
+            it.copy(
+                showEncryptPassphraseDialog = false,
+                pendingExportUriForEncryption = null
+            )
+        }
+    }
+
     fun onBackupFileSelected(uri: Uri) {
         viewModelScope.launch {
             _uiState.update {
@@ -457,7 +526,29 @@ class SettingsViewModel(
                     errorMessage = null
                 )
             }
-            val result = backupRepository.inspectBackup(uri)
+            if (backupRepository.isEncryptedBackup(uri)) {
+                _uiState.update {
+                    it.copy(
+                        isInspecting = false,
+                        pendingEncryptedRestoreUri = uri
+                    )
+                }
+                return@launch
+            }
+            inspectBackupWithPassphrase(uri, null)
+        }
+    }
+
+    fun inspectBackupWithPassphrase(uri: Uri, passphrase: String?) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isInspecting = true,
+                    pendingEncryptedRestoreUri = null,
+                    errorMessage = null
+                )
+            }
+            val result = backupRepository.inspectBackup(uri, passphrase)
             result.onSuccess { preview ->
                 _uiState.update {
                     it.copy(
@@ -473,6 +564,30 @@ class SettingsViewModel(
                         errorMessage = error.message ?: "Invalid or unreadable backup file."
                     )
                 }
+            }
+        }
+    }
+
+    fun dismissEncryptedRestoreDialog() {
+        _uiState.update { it.copy(pendingEncryptedRestoreUri = null) }
+    }
+
+    fun onAutoBackupFolderSelected(treeUri: Uri) {
+        viewModelScope.launch {
+            userPreferences.updateAutoBackupSettings(enabled = true, treeUri = treeUri.toString())
+            autoBackupScheduler?.scheduleWeeklyBackup()
+            _uiState.update {
+                it.copy(exportSuccessMessage = "Weekly local auto-backup enabled.")
+            }
+        }
+    }
+
+    fun disableAutoBackup() {
+        viewModelScope.launch {
+            userPreferences.updateAutoBackupSettings(enabled = false, treeUri = null)
+            autoBackupScheduler?.cancelWeeklyBackup()
+            _uiState.update {
+                it.copy(exportSuccessMessage = "Weekly auto-backup disabled.")
             }
         }
     }
@@ -518,6 +633,80 @@ class SettingsViewModel(
         }
     }
 
+    fun updateAccentColorHex(hex: String) {
+        viewModelScope.launch { userPreferences.updateAccentColorHex(hex) }
+    }
+
+    fun updatePrecisionDotMatrix(enabled: Boolean) {
+        viewModelScope.launch { userPreferences.updatePrecisionDotMatrix(enabled) }
+    }
+
+    fun updateLeetCodeConfig(enabled: Boolean, username: String, autoComplete: Boolean) {
+        viewModelScope.launch {
+            userPreferences.updateLeetCodeConfig(enabled, username, autoComplete)
+            if (enabled) {
+                if (leetCodeSyncCoordinator?.findLeetCodeHabit() == null && habitRepository != null) {
+                    val now = System.currentTimeMillis()
+                    val todayStr = DateTimeUtils.formatDate(DateTimeUtils.today())
+                    habitRepository.createHabit(
+                        com.habit1.app.data.local.db.entity.HabitEntity(
+                            id = java.util.UUID.randomUUID().toString(),
+                            name = "LeetCode POTD",
+                            description = "Solve today's LeetCode Problem of the Day",
+                            measurementType = "BOOLEAN",
+                            targetValue = 1.0,
+                            colorHex = "#FFA116",
+                            scheduleType = "DAILY",
+                            scheduleConfig = "{}",
+                            displayOrder = 0,
+                            createdAt = now,
+                            updatedAt = now,
+                            startDate = todayStr,
+                            routineSlot = "ANYTIME"
+                        )
+                    )
+                }
+                leetCodeSyncScheduler?.scheduleDaily9Pm()
+            } else {
+                leetCodeSyncScheduler?.cancel()
+            }
+        }
+    }
+
+    fun verifyLeetCodeNow() {
+        val coordinator = leetCodeSyncCoordinator ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingLeetCode = true, errorMessage = null) }
+            val outcome = coordinator.syncToday(force = true)
+            _uiState.update { state ->
+                when (outcome) {
+                    is com.habit1.app.domain.leetcode.LeetCodeSyncOutcome.Solved -> state.copy(
+                        isSyncingLeetCode = false,
+                        exportSuccessMessage = "POTD solved: ${outcome.title} (${outcome.difficulty})" +
+                            if (outcome.autoMarkedHabit) " • Habit marked Done" else ""
+                    )
+                    is com.habit1.app.domain.leetcode.LeetCodeSyncOutcome.Pending -> state.copy(
+                        isSyncingLeetCode = false,
+                        exportSuccessMessage = "Today's POTD: ${outcome.title} (${outcome.difficulty}) • Not solved yet"
+                    )
+                    is com.habit1.app.domain.leetcode.LeetCodeSyncOutcome.SkippedAlreadyDone -> state.copy(
+                        isSyncingLeetCode = false,
+                        exportSuccessMessage = "${outcome.habitName} already marked Done today."
+                    )
+                    is com.habit1.app.domain.leetcode.LeetCodeSyncOutcome.Failed -> state.copy(
+                        isSyncingLeetCode = false,
+                        errorMessage = "LeetCode check failed: ${outcome.message}"
+                    )
+                    com.habit1.app.domain.leetcode.LeetCodeSyncOutcome.Disabled -> state.copy(isSyncingLeetCode = false)
+                }
+            }
+        }
+    }
+
+    fun clearNetworkAuditLog() {
+        viewModelScope.launch { userPreferences.updateNetworkAuditLogJson("[]") }
+    }
+
     fun dismissMessage() {
         _uiState.update {
             it.copy(
@@ -540,7 +729,10 @@ class SettingsViewModel(
         private val appContext: Context? = null,
         private val healthConnectStepClient: HealthConnectStepClient? = null,
         private val stepSyncScheduler: StepSyncScheduler? = null,
-        private val stepSyncCoordinator: StepSyncCoordinator? = null
+        private val stepSyncCoordinator: StepSyncCoordinator? = null,
+        private val autoBackupScheduler: com.habit1.app.platform.reminder.AutoBackupScheduler? = null,
+        private val leetCodeSyncCoordinator: com.habit1.app.domain.leetcode.LeetCodeSyncCoordinator? = null,
+        private val leetCodeSyncScheduler: com.habit1.app.platform.network.LeetCodeSyncScheduler? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -556,7 +748,10 @@ class SettingsViewModel(
                 appContext = appContext,
                 healthConnectStepClient = healthConnectStepClient,
                 stepSyncScheduler = stepSyncScheduler,
-                stepSyncCoordinator = stepSyncCoordinator
+                stepSyncCoordinator = stepSyncCoordinator,
+                autoBackupScheduler = autoBackupScheduler,
+                leetCodeSyncCoordinator = leetCodeSyncCoordinator,
+                leetCodeSyncScheduler = leetCodeSyncScheduler
             ) as T
         }
     }

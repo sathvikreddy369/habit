@@ -111,6 +111,18 @@ data class HabitEntity(
     @ColumnInfo(name = "archived_at", defaultValue = "NULL")
     val archivedAt: Long? = null,
 
+    /**
+     * Time-of-day routine slot: "MORNING", "AFTERNOON", "EVENING", "ANYTIME"
+     */
+    @ColumnInfo(name = "routine_slot", defaultValue = "'ANYTIME'")
+    val routineSlot: String = "ANYTIME",
+
+    /**
+     * Optional habit stacking cue (e.g. "After morning coffee").
+     */
+    @ColumnInfo(name = "stack_cue", defaultValue = "NULL")
+    val stackCue: String? = null,
+
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
 

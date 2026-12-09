@@ -37,7 +37,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -70,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -138,20 +141,15 @@ fun HabitFormScreen(
                     }
                 },
                 actions = {
-                    OutlinedButton(
+                    Button(
                         onClick = { viewModel.onEvent(HabitFormUiEvent.SaveHabit) },
                         enabled = !uiState.isSaving && uiState.name.isNotBlank(),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (!uiState.isSaving && uiState.name.isNotBlank()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.surfaceVariant
-                        ),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.padding(end = 12.dp)
                     ) {
                         Text(
                             text = "SAVE",
-                            fontWeight = FontWeight.Bold,
-                            color = if (!uiState.isSaving && uiState.name.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -166,6 +164,65 @@ fun HabitFormScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             Spacer(modifier = Modifier.height(8.dp))
+
+            // Live Habit Preview Card
+            val previewColor = HabitColors.parseColor(uiState.colorHex)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(previewColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = previewColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "LIVE PREVIEW",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = previewColor
+                        )
+                        Text(
+                            text = uiState.name.ifBlank { "Your habit name" },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        val targetSummary = when (uiState.measurementKind) {
+                            com.habit1.app.domain.validation.MeasurementKind.BOOLEAN -> "Done / Not Done"
+                            else -> {
+                                val t = uiState.targetInput.ifBlank { "1" }
+                                val u = uiState.unitInput.trim()
+                                if (u.isNotEmpty()) "Target: $t $u" else "Target: $t"
+                            }
+                        }
+                        val cuePart = uiState.stackCue.trim().takeIf { it.isNotEmpty() }?.let { " • After $it" } ?: ""
+                        Text(
+                            text = "$targetSummary • ${uiState.routineSlot.label}$cuePart",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
             if (uiState.isEditMode) {
                 Card(
@@ -197,6 +254,12 @@ fun HabitFormScreen(
                 }
             }
 
+            Text(
+                text = "01 // IDENTITY",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
             // First Row: Name and Color swatch
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -693,6 +756,41 @@ fun HabitFormScreen(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Routine Time of Day
+            Text(
+                text = "Routine Time of Day",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.habit1.app.domain.model.RoutineSlot.entries.forEach { slot ->
+                    FilterChip(
+                        selected = uiState.routineSlot == slot,
+                        onClick = { viewModel.onEvent(HabitFormUiEvent.SelectRoutineSlot(slot)) },
+                        label = { Text(slot.label) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Habit Stacking Cue
+            OutlinedTextField(
+                value = uiState.stackCue,
+                onValueChange = { viewModel.onEvent(HabitFormUiEvent.UpdateStackCue(it)) },
+                label = { Text("Habit Stacking Cue (Optional)") },
+                placeholder = { Text("e.g. After morning coffee, Before bed") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 

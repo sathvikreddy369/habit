@@ -1,7 +1,9 @@
 package com.habit1.app.ui.analytics
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,11 +78,18 @@ fun GlobalAnalyticsScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = "Analytics",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            text = "ANALYTICS // PRECISION",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Analytics",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 },
                 actions = {
                     IconButton(
@@ -156,17 +165,17 @@ fun GlobalAnalyticsScreen(
                     item(key = "overview_card") {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                             ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(20.dp)
+                                    .padding(18.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -175,14 +184,14 @@ fun GlobalAnalyticsScreen(
                                 ) {
                                     Column {
                                         Text(
-                                            text = "Overall Consistency",
-                                            style = MaterialTheme.typography.labelLarge,
+                                            text = "OVERALL CONSISTENCY",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = "${summary.globalCompletionRate.toInt()}%",
-                                            style = MaterialTheme.typography.displaySmall,
+                                            style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace),
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -191,6 +200,7 @@ fun GlobalAnalyticsScreen(
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = MaterialTheme.colorScheme.primaryContainer,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                                         modifier = Modifier.padding(start = 12.dp)
                                     ) {
                                         Column(
@@ -199,13 +209,13 @@ fun GlobalAnalyticsScreen(
                                         ) {
                                             Text(
                                                 text = "${summary.totalCompletedDays} / ${summary.totalScheduledDays}",
-                                                style = MaterialTheme.typography.titleMedium,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
                                             Text(
-                                                text = "Days completed",
-                                                style = MaterialTheme.typography.labelSmall,
+                                                text = "COMPLETED",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
                                         }
@@ -214,21 +224,30 @@ fun GlobalAnalyticsScreen(
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                LinearProgressIndicator(
-                                    progress = { summary.globalCompletionRate / 100.0f },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(4.dp)),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
+                                val filledCells = ((summary.globalCompletionRate / 100f) * 20f).toInt().coerceIn(0, 20)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    for (i in 0 until 20) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(8.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(
+                                                    if (i < filledCells) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.outlineVariant
+                                                )
+                                        )
+                                    }
+                                }
 
                                 Spacer(modifier = Modifier.height(10.dp))
 
                                 Text(
                                     text = "${summary.activeHabitsCount} active habits across ${summary.range.dayCount} days",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }

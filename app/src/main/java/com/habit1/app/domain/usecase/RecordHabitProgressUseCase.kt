@@ -30,7 +30,8 @@ class RecordHabitProgressUseCase(
     private val habitRecordRepository: HabitRecordRepository,
     private val evaluateMeasurement: EvaluateMeasurementUseCase = EvaluateMeasurementUseCase(),
     private val evaluateSchedule: EvaluateScheduleUseCase = EvaluateScheduleUseCase(),
-    private val reminderCoordinator: com.habit1.app.domain.reminder.HabitReminderCoordinator? = null
+    private val reminderCoordinator: com.habit1.app.domain.reminder.HabitReminderCoordinator? = null,
+    private val onRecordChanged: (() -> Unit)? = null
 ) {
 
     /**
@@ -280,6 +281,7 @@ class RecordHabitProgressUseCase(
         )
 
         habitRecordRepository.recordProgress(recordToSave)
+        onRecordChanged?.invoke()
 
         if (targetDate == today && (recordToSave.isCompleted || recordToSave.status == HabitRecordStatus.DONE.name)) {
             reminderCoordinator?.onHabitCompletedToday(habitId, zoneId)

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
@@ -66,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.habit1.app.ui.components.DailyReviewCard
 import com.habit1.app.ui.components.DailyReviewEditorDialog
 import com.habit1.app.ui.components.GoalCard
@@ -88,6 +90,8 @@ fun TodayScreen(
     viewModel: TodayViewModel,
     modifier: Modifier = Modifier,
     onCreateHabit: () -> Unit = {},
+    onOpenCustomReminders: () -> Unit = {},
+    onOpenRevisions: () -> Unit = {},
     onInspectHabit: (String) -> Unit = {},
     onNavigateToHabits: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
@@ -96,6 +100,13 @@ fun TodayScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showCreateSheet by remember { mutableStateOf(false) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext as? com.habit1.app.HabitApplication
+    val revisionDao = remember(appContext) { appContext?.container?.database?.revisionDao() }
+    val todayKey = remember(uiState.todayDate) { com.habit1.app.core.util.DateTimeUtils.formatDate(uiState.todayDate) }
+    val dueRevisions by (revisionDao?.observeDueOnOrBefore(todayKey)
+        ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { message ->
@@ -192,8 +203,51 @@ fun TodayScreen(
                     completedGoalsCount = uiState.completedGoalsCount,
                     totalGoalsCount = uiState.totalGoalsCount,
                     goalProgress = uiState.goalProgress,
+                    currentDate = uiState.currentDate,
+                    todayDate = uiState.todayDate,
+                    onSelectDate = { viewModel.onEvent(TodayUiEvent.SelectDate(it)) },
+                    precisionDotMatrix = uiState.precisionDotMatrix,
+                    weeklyCompletionRatios = uiState.weeklyCompletionRatios,
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
+            }
+
+            if (dueRevisions.isNotEmpty()) {
+                item(key = "due_revisions_strip") {
+                    Surface(
+                        onClick = onOpenRevisions,
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Due Today • ${dueRevisions.size} Reminder${if (dueRevisions.size == 1) "" else "s"} / Revision${if (dueRevisions.size == 1) "" else "s"}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = dueRevisions.take(2).joinToString(" • ") { it.title },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            TextButton(onClick = onOpenRevisions) {
+                                Text("Open")
+                            }
+                        }
+                    }
+                }
             }
 
             // Top Category Focus Chips (shown when habit count >= 10 and categories exist)
@@ -354,14 +408,86 @@ fun TodayScreen(
                                 onCompleteToTarget = { viewModel.onEvent(TodayUiEvent.CompleteToTarget(habitItem.id)) },
                                 onClick = { onInspectHabit(habitItem.id) },
                                 onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
+                                onOpenFocusTimer = { viewModel.onEvent(TodayUiEvent.OpenFocusTimer(habitItem)) },
                                 modifier = Modifier.padding(vertical = 4.dp)
                             )
                         }
                     }
                 }
             } else if (uiState.habits.isNotEmpty()) {
+                val booleanHabits = uiState.habits.filter { it.measurementType is com.habit1.app.domain.model.MeasurementType.BooleanChoice }
+                val quantitativeHabits = uiState.habits.filter { it.measurementType !is com.habit1.app.domain.model.MeasurementType.BooleanChoice }
+
+                // 2-column Expressive Bento Grid for Boolean habits (when 2+ exist)
+                if (booleanHabits.size >= 2) {
+                    val pairs = booleanHabits.chunked(2)
+                    items(
+                        items = pairs,
+                        key = { pair -> "bento_pair_${pair.joinToString("_") { it.id }}" }
+                    ) { pair ->
+                        if (pair.size == 2) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                pair.forEach { habitItem ->
+                                    val isLc = habitItem.name.contains("leetcode", ignoreCase = true) || habitItem.name.contains("potd", ignoreCase = true)
+                                    com.habit1.app.ui.components.BooleanBentoTile(
+                                        habitItem = habitItem,
+                                        onToggle = { viewModel.onEvent(TodayUiEvent.ToggleHabit(habitItem.id)) },
+                                        onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habitItem.id)) },
+                                        onClick = { onInspectHabit(habitItem.id) },
+                                        onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
+                                        potdSubtitle = if (isLc && uiState.leetcodeSyncEnabled) uiState.leetcodePotdLabel ?: "Auto-check 9:00 PM" else null,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        } else {
+                            val habitItem = pair.first()
+                            HabitCard(
+                                habitItem = habitItem,
+                                onToggle = { viewModel.onEvent(TodayUiEvent.ToggleHabit(habitItem.id)) },
+                                onIncrement = { viewModel.onEvent(TodayUiEvent.IncrementHabit(habitItem.id)) },
+                                onDecrement = { viewModel.onEvent(TodayUiEvent.DecrementHabit(habitItem.id)) },
+                                onSetValue = { value -> viewModel.onEvent(TodayUiEvent.SetHabitValue(habitItem.id, value)) },
+                                onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habitItem.id)) },
+                                onMarkSkipped = { viewModel.onEvent(TodayUiEvent.MarkSkipped(habitItem.id)) },
+                                onCompleteToTarget = { viewModel.onEvent(TodayUiEvent.CompleteToTarget(habitItem.id)) },
+                                onClick = { onInspectHabit(habitItem.id) },
+                                onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
+                                onOpenFocusTimer = { viewModel.onEvent(TodayUiEvent.OpenFocusTimer(habitItem)) },
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
+                    }
+                } else {
+                    items(
+                        items = booleanHabits,
+                        key = { "habit_bool_${it.id}" }
+                    ) { habitItem ->
+                        HabitCard(
+                            habitItem = habitItem,
+                            onToggle = { viewModel.onEvent(TodayUiEvent.ToggleHabit(habitItem.id)) },
+                            onIncrement = { viewModel.onEvent(TodayUiEvent.IncrementHabit(habitItem.id)) },
+                            onDecrement = { viewModel.onEvent(TodayUiEvent.DecrementHabit(habitItem.id)) },
+                            onSetValue = { value -> viewModel.onEvent(TodayUiEvent.SetHabitValue(habitItem.id, value)) },
+                            onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habitItem.id)) },
+                            onMarkSkipped = { viewModel.onEvent(TodayUiEvent.MarkSkipped(habitItem.id)) },
+                            onCompleteToTarget = { viewModel.onEvent(TodayUiEvent.CompleteToTarget(habitItem.id)) },
+                            onClick = { onInspectHabit(habitItem.id) },
+                            onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
+                            potdSubtitle = if ((habitItem.name.contains("leetcode", ignoreCase = true) || habitItem.name.contains("potd", ignoreCase = true)) && uiState.leetcodeSyncEnabled) uiState.leetcodePotdLabel ?: "Auto-check 9:00 PM" else null,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
+                }
+
+                // Full-width Expressive Bento cards for Quantitative / Duration habits
                 items(
-                    items = uiState.habits,
+                    items = quantitativeHabits,
                     key = { "habit_${it.id}" }
                 ) { habitItem ->
                     HabitCard(
@@ -375,6 +501,7 @@ fun TodayScreen(
                         onCompleteToTarget = { viewModel.onEvent(TodayUiEvent.CompleteToTarget(habitItem.id)) },
                         onClick = { onInspectHabit(habitItem.id) },
                         onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
+                        onOpenFocusTimer = { viewModel.onEvent(TodayUiEvent.OpenFocusTimer(habitItem)) },
                         modifier = Modifier.padding(vertical = 4.dp)
                     )
                 }
@@ -447,23 +574,6 @@ fun TodayScreen(
                         modifier = Modifier.padding(vertical = 4.dp)
                     )
                 }
-            }
-
-            // 4. Daily Reflection Section
-            item(key = "daily_reflection") {
-                Spacer(modifier = Modifier.height(12.dp))
-                SectionHeader(
-                    title = "Daily Reflection",
-                    countText = if (uiState.dailyReview != null) "Recorded" else "Optional"
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                DailyReviewCard(
-                    review = uiState.dailyReview,
-                    onAddClick = { viewModel.onEvent(TodayUiEvent.OpenReviewDialog) },
-                    onEditClick = { viewModel.onEvent(TodayUiEvent.OpenReviewDialog) },
-                    onDeleteClick = { viewModel.onEvent(TodayUiEvent.DeleteReview) },
-                    modifier = Modifier.padding(vertical = 2.dp)
-                )
             }
         }
     }
@@ -561,6 +671,82 @@ fun TodayScreen(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showCreateSheet = false
+                            onOpenCustomReminders()
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsActive,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column {
+                            Text(
+                                text = "Custom Reminder",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Standalone nudge (hourly, specific hours, or time)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showCreateSheet = false
+                            onOpenRevisions()
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DateRange,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column {
+                            Text(
+                                text = "Date Reminder / Revision",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Show on Home Widget on a specific date or 3d/7d/21d",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -576,8 +762,26 @@ fun TodayScreen(
             onOpenNumericEntry = { viewModel.onEvent(TodayUiEvent.OpenNumericDialog(habit)) },
             onMarkSkipped = { viewModel.onEvent(TodayUiEvent.MarkSkipped(habit.id)) },
             onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habit.id)) },
+            onMarkSkippedWithReason = { reason -> viewModel.onEvent(TodayUiEvent.MarkSkipped(habit.id, reason)) },
+            onMarkMissedWithReason = { reason -> viewModel.onEvent(TodayUiEvent.MarkMissed(habit.id, reason)) },
             onClearRecord = { viewModel.onEvent(TodayUiEvent.ClearRecord(habit.id)) },
             onEditNotes = { viewModel.onEvent(TodayUiEvent.OpenNotesDialog(habit)) }
+        )
+    }
+
+    // Focus Timer Dialog for DURATION habits
+    uiState.focusTimerHabit?.let { habit ->
+        val habitColor = com.habit1.app.ui.theme.HabitColors.parseColor(habit.colorHex)
+        com.habit1.app.ui.components.FocusTimerDialog(
+            habitName = habit.name,
+            targetMinutes = habit.targetValue.toInt().coerceAtLeast(1),
+            currentMinutes = habit.actualValue,
+            accentColor = habitColor,
+            onLogMinutes = { totalMinutes ->
+                viewModel.onEvent(TodayUiEvent.SetHabitValue(habit.id, totalMinutes))
+                viewModel.onEvent(TodayUiEvent.DismissFocusTimer)
+            },
+            onDismiss = { viewModel.onEvent(TodayUiEvent.DismissFocusTimer) }
         )
     }
 
@@ -604,7 +808,23 @@ fun TodayScreen(
             onDismiss = { viewModel.onEvent(TodayUiEvent.DismissNotesDialog) },
             onSave = { notes ->
                 viewModel.onEvent(TodayUiEvent.SaveNotes(habit.id, notes))
-            }
+            },
+            onScheduleRevision = if (revisionDao != null) { topicText ->
+                coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    revisionDao.upsert(
+                        com.habit1.app.data.local.db.entity.RevisionItemEntity(
+                            id = java.util.UUID.randomUUID().toString(),
+                            title = topicText,
+                            note = "From ${habit.name}",
+                            habitId = habit.id,
+                            dueDate = com.habit1.app.core.util.DateTimeUtils.formatDate(uiState.todayDate.plusDays(3)),
+                            isSpacedRepetition = true,
+                            stage = 0
+                        )
+                    )
+                    appContext?.let { com.habit1.app.platform.widget.WidgetUpdater.refreshAllWidgets(it) }
+                }
+            } else null
         )
     }
 

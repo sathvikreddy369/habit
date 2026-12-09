@@ -24,5 +24,7 @@ data class Habit(
     val startDate: LocalDate = createdAt.atZone(ZoneId.systemDefault()).toLocalDate(),
     val categoryId: String? = null,
     val isCurrentlyPaused: Boolean = isPaused,
-    val archivedAt: Instant? = null
+    val archivedAt: Instant? = null,
+    val routineSlot: RoutineSlot = RoutineSlot.ANYTIME,
+    val stackCue: String? = null
 )

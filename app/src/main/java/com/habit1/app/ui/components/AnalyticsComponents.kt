@@ -1,7 +1,10 @@
 package com.habit1.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,10 +49,10 @@ fun RecordBreakdownCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -67,44 +70,71 @@ fun RecordBreakdownCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Multi-segment stacked distribution bar
             val totalInstances = (breakdown.completedCount + breakdown.partialCount + breakdown.skippedCount + breakdown.missedCount).coerceAtLeast(1)
-            val completedRatio = breakdown.completedCount.toFloat() / totalInstances
-            val partialRatio = breakdown.partialCount.toFloat() / totalInstances
-            val skippedRatio = breakdown.skippedCount.toFloat() / totalInstances
-            val missedRatio = breakdown.missedCount.toFloat() / totalInstances
+            val completedColor = Color(0xFF00C853)
+            val partialColor = Color(0xFFFB8C00)
+            val skippedColor = Color(0xFF8E24AA)
+            val missedColor = MaterialTheme.colorScheme.error
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp))
-            ) {
-                if (completedRatio > 0f) {
-                    Box(modifier = Modifier.weight(completedRatio).height(10.dp).background(Color(0xFF2E7D32)))
-                }
-                if (partialRatio > 0f) {
-                    Box(modifier = Modifier.weight(partialRatio).height(10.dp).background(Color(0xFFFB8C00)))
-                }
-                if (skippedRatio > 0f) {
-                    Box(modifier = Modifier.weight(skippedRatio).height(10.dp).background(Color(0xFF8E24AA)))
-                }
-                if (missedRatio > 0f) {
-                    Box(modifier = Modifier.weight(missedRatio).height(10.dp).background(MaterialTheme.colorScheme.error))
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Legend Grid
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                BreakdownLegendItem(label = "Completed", count = breakdown.completedCount, color = Color(0xFF2E7D32))
-                BreakdownLegendItem(label = "Partial", count = breakdown.partialCount, color = Color(0xFFFB8C00))
-                BreakdownLegendItem(label = "Skipped", count = breakdown.skippedCount, color = Color(0xFF8E24AA))
-                BreakdownLegendItem(label = "Missed", count = breakdown.missedCount, color = MaterialTheme.colorScheme.error)
+                Box(
+                    modifier = Modifier.size(84.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(84.dp)) {
+                        val stroke = 11.dp.toPx()
+                        var startAngle = -90f
+                        val segments = listOf(
+                            breakdown.completedCount to completedColor,
+                            breakdown.partialCount to partialColor,
+                            breakdown.skippedCount to skippedColor,
+                            breakdown.missedCount to missedColor
+                        )
+                        segments.forEach { (count, col) ->
+                            if (count > 0) {
+                                val sweep = (count.toFloat() / totalInstances) * 360f
+                                drawArc(
+                                    color = col,
+                                    startAngle = startAngle,
+                                    sweepAngle = (sweep - 3f).coerceAtLeast(1f),
+                                    useCenter = false,
+                                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                )
+                                startAngle += sweep
+                            }
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = totalInstances.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "TOTAL",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        BreakdownLegendItem(label = "Completed", count = breakdown.completedCount, color = completedColor)
+                        BreakdownLegendItem(label = "Partial", count = breakdown.partialCount, color = partialColor)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        BreakdownLegendItem(label = "Skipped", count = breakdown.skippedCount, color = skippedColor)
+                        BreakdownLegendItem(label = "Missed", count = breakdown.missedCount, color = missedColor)
+                    }
+                }
             }
         }
     }

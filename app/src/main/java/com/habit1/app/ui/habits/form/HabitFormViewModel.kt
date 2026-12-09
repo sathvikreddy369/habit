@@ -165,6 +165,8 @@ class HabitFormViewModel(
                         anchorDate = anchorDate,
                         startDate = startDate,
                         categoryId = entity.categoryId,
+                        routineSlot = domainHabit.routineSlot,
+                        stackCue = domainHabit.stackCue ?: "",
                         reminderTimeInput = entity.reminderTime ?: "",
                         colorHex = entity.colorHex ?: com.habit1.app.ui.theme.HabitColors.DEFAULT_COLOR_HEX,
                         originalCreatedAt = entity.createdAt,
@@ -256,6 +258,12 @@ class HabitFormViewModel(
             }
             is HabitFormUiEvent.SelectCategory -> {
                 _uiState.update { it.copy(categoryId = event.categoryId) }
+            }
+            is HabitFormUiEvent.SelectRoutineSlot -> {
+                _uiState.update { it.copy(routineSlot = event.routineSlot) }
+            }
+            is HabitFormUiEvent.UpdateStackCue -> {
+                _uiState.update { it.copy(stackCue = event.stackCue) }
             }
             is HabitFormUiEvent.CreateCategory -> {
                 scope.launch {
@@ -414,6 +422,8 @@ class HabitFormViewModel(
                         colorHex = state.colorHex,
                         startDate = startDateStr,
                         categoryId = state.categoryId,
+                        routineSlot = state.routineSlot.name,
+                        stackCue = state.stackCue.trim().ifEmpty { null },
                         createdAt = now,
                         updatedAt = now
                     )
@@ -437,6 +447,8 @@ class HabitFormViewModel(
                         colorHex = state.colorHex,
                         startDate = startDateStr,
                         categoryId = state.categoryId,
+                        routineSlot = state.routineSlot.name,
+                        stackCue = state.stackCue.trim().ifEmpty { null },
                         createdAt = state.originalCreatedAt ?: now,
                         updatedAt = now
                     )

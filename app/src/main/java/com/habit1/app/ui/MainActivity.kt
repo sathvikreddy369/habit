@@ -34,18 +34,30 @@ import com.habit1.app.ui.theme.HabitTheme
 import com.habit1.app.ui.today.TodayScreen
 import com.habit1.app.ui.today.TodayViewModel
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.habit1.app.ui.analytics.GlobalAnalyticsScreen
 import com.habit1.app.ui.analytics.GlobalAnalyticsViewModel
 
@@ -94,8 +106,9 @@ class MainActivity : FragmentActivity() {
                 else -> isSystemInDarkTheme()
             }
             val isAmoled = userPrefs?.themeMode == "AMOLED"
+            val accentColorHex = userPrefs?.accentColorHex ?: "#FF2D2D"
 
-            HabitTheme(darkTheme = isDarkTheme, isAmoled = isAmoled) {
+            HabitTheme(darkTheme = isDarkTheme, isAmoled = isAmoled, accentColorHex = accentColorHex) {
                 val isLocked by app.container.appLockManager.isLocked.collectAsStateWithLifecycle()
                 val isAppLockEnabled by app.container.appLockManager.isAppLockEnabled.collectAsStateWithLifecycle()
 
@@ -170,81 +183,102 @@ class MainActivity : FragmentActivity() {
 
                     val isRootDestination = currentScreen is Screen.Today ||
                             currentScreen is Screen.HabitList ||
-                            currentScreen is Screen.History
+                            currentScreen is Screen.History ||
+                            currentScreen is Screen.Analytics
 
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
                         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
                         bottomBar = {
                             if (isRootDestination) {
-                                NavigationBar {
-                                    NavigationBarItem(
-                                        selected = currentScreen is Screen.Today,
-                                        onClick = {
-                                            if (currentScreen !is Screen.Today) {
-                                                backstack.clear()
-                                                backstack.add(Screen.Today)
-                                            }
-                                        },
-                                        icon = {
-                                            Icon(
-                                                imageVector = Icons.Default.CheckCircle,
-                                                contentDescription = "Today"
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .navigationBarsPadding()
+                                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(32.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        tonalElevation = 6.dp,
+                                        shadowElevation = 8.dp,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.SpaceEvenly,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            val navItems = listOf(
+                                                Triple("Today", Icons.Default.CheckCircle, currentScreen is Screen.Today),
+                                                Triple("Habits", Icons.AutoMirrored.Filled.List, currentScreen is Screen.HabitList),
+                                                Triple("History", Icons.Default.DateRange, currentScreen is Screen.History),
+                                                Triple("Analytics", Icons.Default.Assessment, currentScreen is Screen.Analytics)
                                             )
-                                        },
-                                        label = { Text("Today") }
-                                    )
-                                    NavigationBarItem(
-                                        selected = currentScreen is Screen.HabitList,
-                                        onClick = {
-                                            if (currentScreen !is Screen.HabitList) {
-                                                backstack.clear()
-                                                backstack.add(Screen.Today)
-                                                backstack.add(Screen.HabitList)
+                                            navItems.forEach { (label, icon, selected) ->
+                                                val targetScreen = when (label) {
+                                                    "Today" -> Screen.Today
+                                                    "Habits" -> Screen.HabitList
+                                                    "History" -> Screen.History
+                                                    else -> Screen.Analytics
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(24.dp),
+                                                    color = if (selected) {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    } else {
+                                                        androidx.compose.ui.graphics.Color.Transparent
+                                                    },
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(24.dp))
+                                                        .clickable {
+                                                            if (currentScreen != targetScreen) {
+                                                                backstack.clear()
+                                                                backstack.add(Screen.Today)
+                                                                if (targetScreen != Screen.Today) {
+                                                                    backstack.add(targetScreen)
+                                                                }
+                                                            }
+                                                        }
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(
+                                                            horizontal = if (selected) 14.dp else 12.dp,
+                                                            vertical = 10.dp
+                                                        ),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = icon,
+                                                            contentDescription = label,
+                                                            tint = if (selected) {
+                                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
+                                                            modifier = Modifier.size(20.dp)
+                                                        )
+                                                        if (selected) {
+                                                            Spacer(modifier = Modifier.width(6.dp))
+                                                            Text(
+                                                                text = label,
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
-                                        },
-                                        icon = {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.List,
-                                                contentDescription = "Habits"
-                                            )
-                                        },
-                                        label = { Text("Habits") }
-                                    )
-                                    NavigationBarItem(
-                                        selected = currentScreen is Screen.History,
-                                        onClick = {
-                                            if (currentScreen !is Screen.History) {
-                                                backstack.clear()
-                                                backstack.add(Screen.Today)
-                                                backstack.add(Screen.History)
-                                            }
-                                        },
-                                        icon = {
-                                            Icon(
-                                                imageVector = Icons.Default.DateRange,
-                                                contentDescription = "History"
-                                            )
-                                        },
-                                        label = { Text("History") }
-                                    )
-                                    NavigationBarItem(
-                                        selected = currentScreen is Screen.Analytics,
-                                        onClick = {
-                                            if (currentScreen !is Screen.Analytics) {
-                                                backstack.clear()
-                                                backstack.add(Screen.Today)
-                                                backstack.add(Screen.Analytics)
-                                            }
-                                        },
-                                        icon = {
-                                            Icon(
-                                                imageVector = Icons.Default.Assessment,
-                                                contentDescription = "Analytics"
-                                            )
-                                        },
-                                        label = { Text("Analytics") }
-                                    )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -260,6 +294,12 @@ class MainActivity : FragmentActivity() {
                                         viewModel = todayViewModel,
                                         onCreateHabit = {
                                             backstack.add(Screen.HabitForm(null))
+                                        },
+                                        onOpenCustomReminders = {
+                                            backstack.add(Screen.CustomReminders)
+                                        },
+                                        onOpenRevisions = {
+                                            backstack.add(Screen.Revisions)
                                         },
                                         onInspectHabit = { habitId ->
                                             backstack.add(Screen.HabitHistory(habitId))
@@ -423,11 +463,40 @@ class MainActivity : FragmentActivity() {
                                             appContext = applicationContext,
                                             healthConnectStepClient = app.container.healthConnectStepClient,
                                             stepSyncScheduler = app.container.stepSyncScheduler,
-                                            stepSyncCoordinator = app.container.stepSyncCoordinator
+                                            stepSyncCoordinator = app.container.stepSyncCoordinator,
+                                            autoBackupScheduler = app.container.autoBackupScheduler,
+                                            leetCodeSyncCoordinator = app.container.leetCodeSyncCoordinator,
+                                            leetCodeSyncScheduler = app.container.leetCodeSyncScheduler
                                         )
                                     )
                                     com.habit1.app.ui.settings.SettingsScreen(
                                         viewModel = settingsViewModel,
+                                        onNavigateToCustomReminders = {
+                                            backstack.add(Screen.CustomReminders)
+                                        },
+                                        onNavigateBack = {
+                                            if (backstack.size > 1) {
+                                                backstack.removeAt(backstack.size - 1)
+                                            }
+                                        }
+                                    )
+                                }
+
+                                is Screen.CustomReminders -> {
+                                    com.habit1.app.ui.reminders.CustomRemindersScreen(
+                                        dao = app.container.database.customReminderDao(),
+                                        scheduler = app.container.customReminderScheduler,
+                                        onNavigateBack = {
+                                            if (backstack.size > 1) {
+                                                backstack.removeAt(backstack.size - 1)
+                                            }
+                                        }
+                                    )
+                                }
+
+                                is Screen.Revisions -> {
+                                    com.habit1.app.ui.revisions.RevisionsScreen(
+                                        dao = app.container.database.revisionDao(),
                                         onNavigateBack = {
                                             if (backstack.size > 1) {
                                                 backstack.removeAt(backstack.size - 1)

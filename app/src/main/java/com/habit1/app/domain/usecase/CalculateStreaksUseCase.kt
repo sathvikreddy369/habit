@@ -143,13 +143,13 @@ class CalculateStreaksUseCase(
                         // Today is skipped: preserves streak from yesterday in frozen state
                         isFrozen = true
                     }
-                    HabitRecordStatus.MISSED, HabitRecordStatus.PARTIAL -> {
-                        // Explicitly missed or partial today revokes morning grace immediately
+                    HabitRecordStatus.MISSED -> {
+                        // Explicitly missed today revokes grace immediately
                         currentStreak = 0
                         break
                     }
-                    HabitRecordStatus.UNRECORDED, null -> {
-                        // Pending unrecorded today: morning grace applies, continue backward
+                    HabitRecordStatus.PARTIAL, HabitRecordStatus.UNRECORDED, null -> {
+                        // Today is still in progress: preserve streak through yesterday
                         continue
                     }
                 }

@@ -59,6 +59,8 @@ data class HabitBackupDto(
     val isPaused: Boolean,
     val isArchived: Boolean,
     val colorHex: String? = null,
+    val routineSlot: String = "ANYTIME",
+    val stackCue: String? = null,
     val createdAt: Long,
     val updatedAt: Long
 )
@@ -127,6 +129,8 @@ fun HabitEntity.toBackupDto(): HabitBackupDto = HabitBackupDto(
     isPaused = isPaused,
     isArchived = isArchived,
     colorHex = colorHex,
+    routineSlot = routineSlot,
+    stackCue = stackCue,
     createdAt = createdAt,
     updatedAt = updatedAt
 )
@@ -145,6 +149,8 @@ fun HabitBackupDto.toEntity(): HabitEntity = HabitEntity(
     isPaused = isPaused,
     isArchived = isArchived,
     colorHex = colorHex,
+    routineSlot = routineSlot,
+    stackCue = stackCue,
     createdAt = createdAt,
     updatedAt = updatedAt
 )

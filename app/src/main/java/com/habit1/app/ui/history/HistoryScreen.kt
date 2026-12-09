@@ -954,32 +954,48 @@ private fun CalendarDayCell(
 ) {
     val isSelected = item.isSelected
     val isToday = item.isToday
+    val ratio = if (item.totalScheduledHabitsCount > 0) {
+        (item.completedHabitsCount.toFloat() / item.totalScheduledHabitsCount.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val percent = (ratio * 100).toInt()
+    val isFuture = item.date.isAfter(LocalDate.now())
 
     val cellDescription = buildString {
         append(item.date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())))
         if (isToday) append(", Today")
         if (isSelected) append(", Selected")
-        if (item.completedHabitsCount > 0) append(", ${item.completedHabitsCount} habits completed")
-        if (item.partialHabitsCount > 0) append(", ${item.partialHabitsCount} habits partial")
+        if (item.totalScheduledHabitsCount > 0) append(", $percent percent (${item.completedHabitsCount} of ${item.totalScheduledHabitsCount} habits)")
         if (item.completedGoalsCount > 0) append(", ${item.completedGoalsCount} goals completed")
-        if (item.hasReview) append(", Daily reflection recorded")
         if (!item.hasRecordedActivity) append(", No activity recorded")
+    }
+
+    val ringTrack = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val ringFill = when {
+        ratio >= 1f -> Color(0xFF00C853)
+        ratio > 0f -> MaterialTheme.colorScheme.primary
+        else -> Color.Transparent
     }
 
     Column(
         modifier = modifier
-            .size(width = 44.dp, height = 48.dp)
+            .size(width = 46.dp, height = 56.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(
                 when {
                     isSelected -> MaterialTheme.colorScheme.primaryContainer
-                    isToday -> MaterialTheme.colorScheme.surfaceVariant
+                    isToday -> MaterialTheme.colorScheme.surfaceContainerHigh
                     else -> Color.Transparent
                 }
             )
             .border(
-                width = if (isToday && !isSelected) 1.dp else 0.dp,
-                color = if (isToday && !isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                width = if (isSelected) 1.5.dp else if (isToday) 1.dp else 0.dp,
+                color = when {
+                    isSelected -> MaterialTheme.colorScheme.primary
+                    isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                    else -> Color.Transparent
+                },
                 shape = RoundedCornerShape(12.dp)
             )
             .clickable(onClick = onClick)
@@ -987,76 +1003,56 @@ private fun CalendarDayCell(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = item.date.dayOfMonth.toString(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-            color = when {
-                isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-                isToday -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.onSurface
-            }
-        )
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        // Multi-indicator row
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier.size(32.dp),
+            contentAlignment = Alignment.Center
         ) {
-            // Habit dot
-            if (item.completedHabitsCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .size(4.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-            } else if (item.partialHabitsCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .size(4.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.tertiary)
-                )
-            }
-
-            // Goal dot
-            if (item.totalGoalsCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .size(4.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (item.completedGoalsCount > 0) MaterialTheme.colorScheme.secondary
-                            else MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f)
-                        )
-                )
-            }
-
-            // Review dot
-            if (item.hasReview) {
-                Box(
-                    modifier = Modifier
-                        .size(3.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant)
-                )
-            }
-
-            if (item.completedHabitsCount == 0 && item.partialHabitsCount == 0 && item.completedGoalsCount == 0 && !item.hasReview) {
-                if (item.hasRecordedActivity) {
-                    Box(
-                        modifier = Modifier
-                            .size(3.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            if (!isFuture && item.totalScheduledHabitsCount > 0) {
+                androidx.compose.foundation.Canvas(modifier = Modifier.size(32.dp)) {
+                    val stroke = 2.5.dp.toPx()
+                    drawCircle(
+                        color = ringTrack,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
                     )
-                } else {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    if (ratio > 0f) {
+                        drawArc(
+                            color = ringFill,
+                            startAngle = -90f,
+                            sweepAngle = ratio * 360f,
+                            useCenter = false,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = stroke,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                            )
+                        )
+                    }
                 }
             }
+            Text(
+                text = item.date.dayOfMonth.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                color = when {
+                    isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+                    isToday -> MaterialTheme.colorScheme.primary
+                    isFuture -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+            )
+        }
+
+        if (!isFuture && item.totalScheduledHabitsCount > 0) {
+            Spacer(modifier = Modifier.height(1.dp))
+            Text(
+                text = "$percent%",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (ratio >= 1f) FontWeight.Bold else FontWeight.Normal,
+                color = when {
+                    ratio >= 1f -> Color(0xFF00C853)
+                    ratio > 0f -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                }
+            )
         }
     }
 }

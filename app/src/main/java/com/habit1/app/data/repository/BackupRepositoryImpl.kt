@@ -2,6 +2,7 @@ package com.habit1.app.data.repository
 
 import android.content.Context
 import android.net.Uri
+import com.habit1.app.data.backup.BackupCrypto
 import com.habit1.app.data.backup.BackupExportSummary
 import com.habit1.app.data.backup.BackupExporter
 import com.habit1.app.data.backup.BackupImporter
@@ -35,21 +36,47 @@ class BackupRepositoryImpl(
     @Volatile
     private var cachedEnvelope: BackupEnvelopeDto? = null
 
-    override suspend fun exportBackup(uri: Uri): Result<BackupExportSummary> = withContext(ioDispatcher) {
+    override suspend fun exportBackup(uri: Uri): Result<BackupExportSummary> =
+        exportBackup(uri, passphrase = null)
+
+    override suspend fun exportBackup(uri: Uri, passphrase: String?): Result<BackupExportSummary> = withContext(ioDispatcher) {
         try {
             val outputStream = context.contentResolver.openOutputStream(uri)
                 ?: return@withContext Result.failure(IllegalStateException("Unable to open output stream for URI: $uri"))
 
-            val summary = exporter.exportToStream(outputStream)
-            Result.success(summary)
+            if (passphrase.isNullOrBlank()) {
+                val summary = exporter.exportToStream(outputStream)
+                Result.success(summary)
+            } else {
+                val baos = ByteArrayOutputStream()
+                val summary = exporter.exportToStream(baos)
+                val encryptedJson = BackupCrypto.encrypt(baos.toString("UTF-8"), passphrase)
+                outputStream.use { os ->
+                    os.write(encryptedJson.toByteArray(Charsets.UTF_8))
+                    os.flush()
+                }
+                Result.success(summary)
+            }
         } catch (t: Throwable) {
             Result.failure(t)
         }
     }
 
-    override suspend fun inspectBackup(uri: Uri): Result<BackupPreviewInfo> = withContext(ioDispatcher) {
+    override suspend fun isEncryptedBackup(uri: Uri): Boolean = withContext(ioDispatcher) {
         try {
-            val envelope = readAndParseEnvelope(uri).getOrElse {
+            val raw = readRawText(uri) ?: return@withContext false
+            BackupCrypto.isEncryptedBackup(raw)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    override suspend fun inspectBackup(uri: Uri): Result<BackupPreviewInfo> =
+        inspectBackup(uri, passphrase = null)
+
+    override suspend fun inspectBackup(uri: Uri, passphrase: String?): Result<BackupPreviewInfo> = withContext(ioDispatcher) {
+        try {
+            val envelope = readAndParseEnvelope(uri, passphrase).getOrElse {
                 cachedEnvelope = null
                 return@withContext Result.failure(it)
             }
@@ -111,14 +138,28 @@ class BackupRepositoryImpl(
         }
     }
 
-    private fun readAndParseEnvelope(uri: Uri): Result<BackupEnvelopeDto> {
+    private fun readRawText(uri: Uri): String? {
+        val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+        val bytes = inputStream.use { stream ->
+            readStreamWithLimit(stream, BackupValidator.MAX_FILE_SIZE_BYTES)
+        }
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    private fun readAndParseEnvelope(uri: Uri, passphrase: String? = null): Result<BackupEnvelopeDto> {
         return try {
-            val inputStream = context.contentResolver.openInputStream(uri)
+            val rawText = readRawText(uri)
                 ?: return Result.failure(IllegalStateException("Unable to open input stream for selected backup file."))
-            val bytes = inputStream.use { stream ->
-                readStreamWithLimit(stream, BackupValidator.MAX_FILE_SIZE_BYTES)
+            val jsonString = if (BackupCrypto.isEncryptedBackup(rawText)) {
+                if (passphrase.isNullOrBlank()) {
+                    return Result.failure(IllegalArgumentException("Backup is encrypted. Please enter your passphrase."))
+                }
+                BackupCrypto.decrypt(rawText, passphrase).getOrElse {
+                    return Result.failure(it)
+                }
+            } else {
+                rawText
             }
-            val jsonString = String(bytes, Charsets.UTF_8)
             val envelope = try {
                 jsonParser.decodeFromString<BackupEnvelopeDto>(jsonString)
             } catch (jsonEx: Exception) {

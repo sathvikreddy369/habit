@@ -28,7 +28,10 @@ data class TodayHabitItem(
     val categoryId: String? = null,
     val categoryName: String? = null,
     val categoryColorHex: String? = null,
-    val categoryIcon: String? = null
+    val categoryIcon: String? = null,
+    val routineSlot: com.habit1.app.domain.model.RoutineSlot = com.habit1.app.domain.model.RoutineSlot.ANYTIME,
+    val stackCue: String? = null,
+    val syncSource: String? = null
 )
 
 /**
@@ -108,6 +111,12 @@ data class TodayUiState(
     val isActionSheetOpen: Boolean = false,
     val numericDialogHabit: TodayHabitItem? = null,
     val notesDialogHabit: TodayHabitItem? = null,
+    val focusTimerHabit: TodayHabitItem? = null,
+    val precisionDotMatrix: Boolean = true,
+    val weeklyCompletionRatios: Map<LocalDate, Float> = emptyMap(),
+    val leetcodeSyncEnabled: Boolean = false,
+    val leetcodePotdLabel: String? = null,
+    val routineGroupingEnabled: Boolean = false,
     val categoryGroupingEnabled: Boolean = false,
     val selectedCategoryFilter: String? = null,
     val categories: List<com.habit1.app.domain.model.Category> = emptyList(),

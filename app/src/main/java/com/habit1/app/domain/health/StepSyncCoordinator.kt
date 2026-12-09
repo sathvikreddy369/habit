@@ -197,6 +197,30 @@ class StepSyncCoordinator(
                     reminderCoordinator?.onHabitCompletedToday(stepsHabitEntity.id, zoneId)
                 }
 
+                // Also sync Sleep & Exercise DURATION habits if matching active habits exist
+                syncDurationHabitIfPresent(
+                    habitMatcher = { it.measurementType == "DURATION" && it.name.contains("sleep", ignoreCase = true) },
+                    readMinutes = { stepClient.readSleepMinutes(targetDate, zoneId) },
+                    targetDate = targetDate,
+                    today = today,
+                    zoneId = zoneId,
+                    nowEpochMillis = nowEpochMillis
+                )
+                syncDurationHabitIfPresent(
+                    habitMatcher = {
+                        it.measurementType == "DURATION" && (
+                            it.name.contains("workout", ignoreCase = true) ||
+                                it.name.contains("exercise", ignoreCase = true) ||
+                                it.name.contains("gym", ignoreCase = true)
+                            )
+                    },
+                    readMinutes = { stepClient.readExerciseMinutes(targetDate, zoneId) },
+                    targetDate = targetDate,
+                    today = today,
+                    zoneId = zoneId,
+                    nowEpochMillis = nowEpochMillis
+                )
+
                 userPreferences.updateHealthSyncResult(
                     timestamp = nowEpochMillis,
                     status = STATUS_SUCCESS,
@@ -219,6 +243,62 @@ class StepSyncCoordinator(
             yesterdayOutcome
         } else {
             todayOutcome
+        }
+    }
+
+    private suspend fun syncDurationHabitIfPresent(
+        habitMatcher: (HabitEntity) -> Boolean,
+        readMinutes: suspend () -> Long?,
+        targetDate: LocalDate,
+        today: LocalDate,
+        zoneId: ZoneId,
+        nowEpochMillis: Long
+    ) {
+        val matchingHabit = habitRepository.getActiveHabitsList()
+            .filter { !it.isArchived && !it.isPaused && !it.isCurrentlyPaused }
+            .firstOrNull(habitMatcher) ?: return
+
+        val domain = matchingHabit.toDomain(zoneId)
+        if (matchingHabit.startDate.isNotBlank() && targetDate.isBefore(domain.startDate)) return
+
+        val minutes = readMinutes() ?: return
+        if (minutes <= 0L) return
+
+        val dateString = DateTimeUtils.formatDate(targetDate)
+        val existing = habitRecordRepository.getRecord(matchingHabit.id, dateString)
+        val isEmptyPlaceholder = existing != null &&
+            existing.actualValue == 0.0 &&
+            existing.status == HabitRecordStatus.PARTIAL.name &&
+            existing.notes.isNullOrBlank()
+        if (existing != null && existing.syncSource != SYNC_SOURCE_HEALTH_CONNECT && !isEmptyPlaceholder) {
+            return
+        }
+
+        val targetSnapshot = existing?.targetValue ?: matchingHabit.targetValue
+        val actualVal = minutes.toDouble()
+        val isCompleted = actualVal >= targetSnapshot
+        val status = if (isCompleted) HabitRecordStatus.DONE.name else HabitRecordStatus.PARTIAL.name
+
+        habitRecordRepository.recordProgress(
+            HabitRecordEntity(
+                id = existing?.id ?: UUID.randomUUID().toString(),
+                habitId = matchingHabit.id,
+                date = dateString,
+                actualValue = actualVal,
+                targetValue = targetSnapshot,
+                measurementType = existing?.measurementType ?: matchingHabit.measurementType,
+                unit = existing?.unit ?: matchingHabit.unit,
+                isCompleted = isCompleted,
+                notes = existing?.notes,
+                recordedAt = nowEpochMillis,
+                status = status,
+                syncSource = SYNC_SOURCE_HEALTH_CONNECT,
+                lastSyncedAt = nowEpochMillis
+            )
+        )
+
+        if (targetDate == today && isCompleted) {
+            reminderCoordinator?.onHabitCompletedToday(matchingHabit.id, zoneId)
         }
     }
 }

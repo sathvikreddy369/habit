@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,6 +57,8 @@ fun HabitActionSheet(
     onOpenNumericEntry: () -> Unit,
     onMarkSkipped: () -> Unit,
     onMarkMissed: () -> Unit,
+    onMarkSkippedWithReason: (String) -> Unit = { onMarkSkipped() },
+    onMarkMissedWithReason: (String) -> Unit = { onMarkMissed() },
     onClearRecord: () -> Unit,
     onEditNotes: () -> Unit,
     sheetState: SheetState = rememberModalBottomSheetState()
@@ -204,7 +208,7 @@ fun HabitActionSheet(
                 )
             }
 
-            // Action: Mark as Skipped
+            // Action: Mark as Skipped + Quick Reason Chips
             if (habitItem.status != HabitRecordStatus.SKIPPED) {
                 ListItem(
                     headlineContent = { Text("Mark as Skipped (Excused)", fontWeight = FontWeight.Medium) },
@@ -218,9 +222,24 @@ fun HabitActionSheet(
                     },
                     modifier = Modifier.clickable { onMarkSkipped() }
                 )
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf("Rest Day", "Sick", "Travel", "Busy").forEach { reason ->
+                        androidx.compose.material3.AssistChip(
+                            onClick = { onMarkSkippedWithReason("Skipped: $reason") },
+                            label = { Text(reason, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
             }
 
-            // Action: Mark as Missed
+            // Action: Mark as Missed + Quick Reason Chips
             if (habitItem.status != HabitRecordStatus.MISSED) {
                 ListItem(
                     headlineContent = { Text("Mark as Missed", fontWeight = FontWeight.Medium) },
@@ -234,6 +253,21 @@ fun HabitActionSheet(
                     },
                     modifier = Modifier.clickable { onMarkMissed() }
                 )
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf("Busy", "Tired", "Forgot", "Other").forEach { reason ->
+                        androidx.compose.material3.AssistChip(
+                            onClick = { onMarkMissedWithReason("Missed: $reason") },
+                            label = { Text(reason, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
             }
 
             // Action: Clear Record

@@ -364,4 +364,54 @@ open class NotificationHelper(
     open fun cancelGoalNotification(goalId: String) {
         notificationManager.cancel(("goal_$goalId").hashCode())
     }
+
+    open fun showCustomReminderNotification(reminderId: String, title: String, message: String?) {
+        if (!areNotificationsEnabled()) return
+        createNotificationChannel()
+        val notificationId = ("custom_$reminderId").hashCode()
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            Objects.hash("custom", reminderId),
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(message?.takeIf { it.isNotBlank() } ?: "Scheduled nudge")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(contentPendingIntent)
+
+        notificationManager.notify(notificationId, builder.build())
+    }
+
+    open fun showLeetCodePotdNotification(title: String, difficulty: String) {
+        if (!areNotificationsEnabled()) return
+        createNotificationChannel()
+        val notificationId = "leetcode_potd".hashCode()
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            "leetcode_potd".hashCode(),
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("LeetCode POTD: $title")
+            .setContentText("$difficulty • Not solved yet today")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(contentPendingIntent)
+
+        notificationManager.notify(notificationId, builder.build())
+    }
 }

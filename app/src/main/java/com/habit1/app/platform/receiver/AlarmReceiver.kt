@@ -46,6 +46,13 @@ class AlarmReceiver : BroadcastReceiver() {
 
         const val ACTION_HEALTH_STEP_SYNC = "com.habit1.app.ACTION_HEALTH_STEP_SYNC"
         const val EXTRA_STEP_SYNC_CHECKPOINT = "extra_step_sync_checkpoint"
+
+        const val ACTION_AUTO_BACKUP = "com.habit1.app.ACTION_AUTO_BACKUP"
+
+        const val ACTION_CUSTOM_REMINDER = "com.habit1.app.ACTION_CUSTOM_REMINDER"
+        const val EXTRA_CUSTOM_REMINDER_ID = "extra_custom_reminder_id"
+
+        const val ACTION_LEETCODE_SYNC = "com.habit1.app.ACTION_LEETCODE_SYNC"
     }
 
     private val evaluateSchedule = EvaluateScheduleUseCase()
@@ -59,6 +66,9 @@ class AlarmReceiver : BroadcastReceiver() {
             ACTION_HABIT_REMINDER -> handleHabitReminder(context, intent)
             ACTION_EVENING_DIGEST -> handleEveningDigest(context)
             ACTION_HEALTH_STEP_SYNC -> handleHealthStepSync(context, intent)
+            ACTION_AUTO_BACKUP -> handleAutoBackup(context)
+            ACTION_CUSTOM_REMINDER -> handleCustomReminder(context, intent)
+            ACTION_LEETCODE_SYNC -> handleLeetCodeSync(context)
         }
     }
 
@@ -258,6 +268,97 @@ class AlarmReceiver : BroadcastReceiver() {
                 container.stepSyncCoordinator.syncDate(targetDate, zoneId)
                 // Reschedule this checkpoint for tomorrow
                 container.stepSyncScheduler.scheduleCheckpoint(checkpoint, zoneId)
+            } catch (t: Throwable) {
+                t.printStackTrace()
+            } finally {
+                pendingResult?.finish()
+            }
+        }
+    }
+
+    private fun handleAutoBackup(context: Context) {
+        val pendingResult = goAsync()
+        val app = context.applicationContext as? HabitApplication
+        if (app == null) {
+            pendingResult?.finish()
+            return
+        }
+        val container = app.container
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val prefs = container.userPreferences.userPreferencesFlow.first()
+                val treeUri = prefs.autoBackupTreeUri
+                if (!prefs.autoBackupEnabled || treeUri.isNullOrBlank()) {
+                    container.autoBackupScheduler.cancelWeeklyBackup()
+                    return@launch
+                }
+                val result = com.habit1.app.platform.reminder.AlarmManagerAutoBackupScheduler
+                    .executeAutoBackupToTree(context, treeUri, container.backupRepository)
+                if (result.isSuccess) {
+                    container.userPreferences.updateAutoBackupLastTimestamp(System.currentTimeMillis())
+                }
+                container.autoBackupScheduler.scheduleWeeklyBackup(ZoneId.systemDefault())
+            } catch (t: Throwable) {
+                t.printStackTrace()
+            } finally {
+                pendingResult?.finish()
+            }
+        }
+    }
+
+    private fun handleLeetCodeSync(context: Context) {
+        val pendingResult = goAsync()
+        val app = context.applicationContext as? HabitApplication
+        if (app == null) {
+            pendingResult?.finish()
+            return
+        }
+        val container = app.container
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val zoneId = ZoneId.systemDefault()
+                val prefs = container.userPreferences.userPreferencesFlow.first()
+                if (!prefs.leetcodeSyncEnabled) {
+                    container.leetCodeSyncScheduler.cancel()
+                    return@launch
+                }
+                when (val outcome = container.leetCodeSyncCoordinator.syncToday(force = false, zoneId = zoneId)) {
+                    is com.habit1.app.domain.leetcode.LeetCodeSyncOutcome.Pending -> {
+                        container.notificationHelper.showLeetCodePotdNotification(outcome.title, outcome.difficulty)
+                    }
+                    else -> Unit
+                }
+                container.leetCodeSyncScheduler.scheduleDaily9Pm(zoneId)
+            } catch (t: Throwable) {
+                t.printStackTrace()
+            } finally {
+                pendingResult?.finish()
+            }
+        }
+    }
+
+    private fun handleCustomReminder(context: Context, intent: Intent) {
+        val reminderId = intent.getStringExtra(EXTRA_CUSTOM_REMINDER_ID) ?: return
+        val pendingResult = goAsync()
+        val app = context.applicationContext as? HabitApplication
+        if (app == null) {
+            pendingResult?.finish()
+            return
+        }
+        val container = app.container
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val entity = container.database.customReminderDao().getById(reminderId)
+                if (entity == null || !entity.isEnabled) {
+                    container.customReminderScheduler.cancel(reminderId)
+                    return@launch
+                }
+                container.notificationHelper.showCustomReminderNotification(
+                    reminderId = entity.id,
+                    title = entity.title,
+                    message = entity.message
+                )
+                container.customReminderScheduler.schedule(entity, ZoneId.systemDefault())
             } catch (t: Throwable) {
                 t.printStackTrace()
             } finally {

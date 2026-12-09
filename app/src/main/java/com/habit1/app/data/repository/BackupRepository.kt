@@ -12,11 +12,22 @@ interface BackupRepository {
      */
     suspend fun exportBackup(uri: Uri): Result<BackupExportSummary>
 
+    suspend fun exportBackup(uri: Uri, passphrase: String?): Result<BackupExportSummary> =
+        exportBackup(uri)
+
+    /**
+     * Checks whether the backup file at [uri] is AES-GCM encrypted.
+     */
+    suspend fun isEncryptedBackup(uri: Uri): Boolean = false
+
     /**
      * Reads, parses, and comprehensively validates a backup file from the SAF URI without mutating
      * the database. Returns preview information for user confirmation.
      */
     suspend fun inspectBackup(uri: Uri): Result<BackupPreviewInfo>
+
+    suspend fun inspectBackup(uri: Uri, passphrase: String?): Result<BackupPreviewInfo> =
+        inspectBackup(uri)
 
     /**
      * Restores a previously validated backup file from the SAF URI using the selected mode.

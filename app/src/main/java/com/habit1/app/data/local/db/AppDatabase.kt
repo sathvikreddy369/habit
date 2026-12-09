@@ -7,13 +7,16 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.habit1.app.data.local.db.dao.CategoryDao
+import com.habit1.app.data.local.db.dao.CustomReminderDao
 import com.habit1.app.data.local.db.dao.DailyGoalDao
 import com.habit1.app.data.local.db.dao.DailyReviewDao
 import com.habit1.app.data.local.db.dao.HabitDao
 import com.habit1.app.data.local.db.dao.HabitPauseDao
 import com.habit1.app.data.local.db.dao.HabitRecordDao
 import com.habit1.app.data.local.db.dao.HabitScheduleDao
+import com.habit1.app.data.local.db.dao.RevisionDao
 import com.habit1.app.data.local.db.entity.CategoryEntity
+import com.habit1.app.data.local.db.entity.CustomReminderEntity
 import com.habit1.app.data.local.db.entity.DailyGoalEntity
 import com.habit1.app.data.local.db.entity.DailyGoalHistoryAggregateEntity
 import com.habit1.app.data.local.db.entity.DailyReviewEntity
@@ -22,6 +25,7 @@ import com.habit1.app.data.local.db.entity.HabitEntity
 import com.habit1.app.data.local.db.entity.HabitPauseEntity
 import com.habit1.app.data.local.db.entity.HabitRecordEntity
 import com.habit1.app.data.local.db.entity.HabitScheduleEntity
+import com.habit1.app.data.local.db.entity.RevisionItemEntity
 
 /**
  * Authoritative local SQLite database for the application.
@@ -37,9 +41,11 @@ import com.habit1.app.data.local.db.entity.HabitScheduleEntity
         DailyGoalHistoryAggregateEntity::class,
         CategoryEntity::class,
         HabitPauseEntity::class,
-        HabitScheduleEntity::class
+        HabitScheduleEntity::class,
+        CustomReminderEntity::class,
+        RevisionItemEntity::class
     ],
-    version = 6,
+    version = 9,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -51,6 +57,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun habitPauseDao(): HabitPauseDao
     abstract fun habitScheduleDao(): HabitScheduleDao
+    abstract fun customReminderDao(): CustomReminderDao
+    abstract fun revisionDao(): RevisionDao
 
     companion object {
         const val DATABASE_NAME = "habit_app.db"
@@ -210,13 +218,64 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `habits` ADD COLUMN `routine_slot` TEXT NOT NULL DEFAULT 'ANYTIME'")
+                db.execSQL("ALTER TABLE `habits` ADD COLUMN `stack_cue` TEXT DEFAULT NULL")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `custom_reminders` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `title` TEXT NOT NULL,
+                        `message` TEXT DEFAULT NULL,
+                        `frequency_type` TEXT NOT NULL DEFAULT 'SPECIFIC_TIME',
+                        `interval_hours` INTEGER NOT NULL DEFAULT 1,
+                        `start_hour` INTEGER NOT NULL DEFAULT 8,
+                        `end_hour` INTEGER NOT NULL DEFAULT 22,
+                        `specific_hours_csv` TEXT NOT NULL DEFAULT '9,13,17',
+                        `time_minutes` INTEGER NOT NULL DEFAULT 1020,
+                        `days_mask` INTEGER NOT NULL DEFAULT 127,
+                        `is_enabled` INTEGER NOT NULL DEFAULT 1,
+                        `created_at` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `revision_items` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `title` TEXT NOT NULL,
+                        `note` TEXT,
+                        `habit_id` TEXT,
+                        `due_date` TEXT NOT NULL,
+                        `is_spaced_repetition` INTEGER NOT NULL,
+                        `stage` INTEGER NOT NULL,
+                        `is_completed` INTEGER NOT NULL,
+                        `created_at` INTEGER NOT NULL,
+                        `completed_at` INTEGER
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun buildDatabase(context: Context): AppDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .addCallback(object : Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
@@ -236,7 +295,7 @@ abstract class AppDatabase : RoomDatabase() {
                 context,
                 AppDatabase::class.java
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .allowMainThreadQueries()
                 .setQueryExecutor(executor)
                 .setTransactionExecutor(executor)

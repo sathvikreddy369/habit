@@ -151,8 +151,8 @@ class HistoryViewModel(
                         val creationDate = DateTimeUtils.toLocalDate(habit.createdAt, zoneId)
                         !cursor.isBefore(creationDate) && !habit.isPaused && evaluateSchedule.isScheduledOn(habit, cursor, zoneId)
                     }
-
-                    val compHabits = dRecords.count { it.isCompleted }
+                    val scheduledIds = scheduled.map { it.id }.toSet()
+                    val compHabits = dRecords.count { it.isCompleted && it.habitId in scheduledIds }
                     val (compGoals, totalGoals) = when {
                         dAggregate != null && dGoals.none { it.goal.isCompleted } -> {
                             dAggregate.completedCount to dAggregate.totalCount
@@ -221,9 +221,10 @@ class HistoryViewModel(
                     val creationDate = DateTimeUtils.toLocalDate(habit.createdAt, zoneId)
                     !dayCursor.isBefore(creationDate) && !habit.isPaused && evaluateSchedule.isScheduledOn(habit, dayCursor, zoneId)
                 }
+                val scheduledIdsForDay = scheduledForDay.map { it.id }.toSet()
 
-                val completedHabitsForDay = dayRecords.count { it.isCompleted }
-                val partialHabitsForDay = dayRecords.count { !it.isCompleted && it.actualValue > 0.0 }
+                val completedHabitsForDay = dayRecords.count { it.isCompleted && it.habitId in scheduledIdsForDay }
+                val partialHabitsForDay = dayRecords.count { !it.isCompleted && it.actualValue > 0.0 && it.habitId in scheduledIdsForDay }
                 val (completedGoalsForDay, totalGoalsForDay) = when {
                     dayAggregate != null && dayGoals.none { it.goal.isCompleted } -> {
                         dayAggregate.completedCount to dayAggregate.totalCount

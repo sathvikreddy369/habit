@@ -47,6 +47,11 @@ interface AppContainer {
     val healthConnectStepClient: com.habit1.app.platform.health.HealthConnectStepClient
     val stepSyncScheduler: com.habit1.app.platform.health.StepSyncScheduler
     val stepSyncCoordinator: com.habit1.app.domain.health.StepSyncCoordinator
+    val autoBackupScheduler: com.habit1.app.platform.reminder.AutoBackupScheduler
+    val customReminderScheduler: com.habit1.app.platform.reminder.CustomReminderScheduler
+    val leetCodeClient: com.habit1.app.platform.network.LeetCodeClient
+    val leetCodeSyncScheduler: com.habit1.app.platform.network.LeetCodeSyncScheduler
+    val leetCodeSyncCoordinator: com.habit1.app.domain.leetcode.LeetCodeSyncCoordinator
 }
 
 /**
@@ -136,7 +141,10 @@ class DefaultAppContainer(
         com.habit1.app.domain.usecase.RecordHabitProgressUseCase(
             habitRepository = habitRepository,
             habitRecordRepository = habitRecordRepository,
-            reminderCoordinator = reminderCoordinator
+            reminderCoordinator = reminderCoordinator,
+            onRecordChanged = {
+                com.habit1.app.platform.widget.WidgetUpdater.refreshAllWidgets(context)
+            }
         )
     }
 
@@ -171,6 +179,31 @@ class DefaultAppContainer(
             stepClient = healthConnectStepClient,
             userPreferences = userPreferences,
             reminderCoordinator = reminderCoordinator
+        )
+    }
+
+    override val autoBackupScheduler: com.habit1.app.platform.reminder.AutoBackupScheduler by lazy {
+        com.habit1.app.platform.reminder.AlarmManagerAutoBackupScheduler(context)
+    }
+
+    override val customReminderScheduler: com.habit1.app.platform.reminder.CustomReminderScheduler by lazy {
+        com.habit1.app.platform.reminder.CustomReminderScheduler(context)
+    }
+
+    override val leetCodeClient: com.habit1.app.platform.network.LeetCodeClient by lazy {
+        com.habit1.app.platform.network.HttpLeetCodeClient()
+    }
+
+    override val leetCodeSyncScheduler: com.habit1.app.platform.network.LeetCodeSyncScheduler by lazy {
+        com.habit1.app.platform.network.LeetCodeSyncScheduler(context)
+    }
+
+    override val leetCodeSyncCoordinator: com.habit1.app.domain.leetcode.LeetCodeSyncCoordinator by lazy {
+        com.habit1.app.domain.leetcode.LeetCodeSyncCoordinator(
+            habitRepository = habitRepository,
+            habitRecordRepository = habitRecordRepository,
+            leetCodeClient = leetCodeClient,
+            userPreferences = userPreferences
         )
     }
 }

@@ -81,24 +81,40 @@ fun HabitFrequencyCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Day-of-Week Adherence",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = accentColor
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Column(
+            val bestRate = items.mapNotNull { it.adherenceRate }.maxOrNull() ?: -1f
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Weekday Consistency",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (bestRate > 0f) {
+                    Text(
+                        text = "Peak ${bestRate.toInt()}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
                 items.forEach { adherence ->
                     val label = when (adherence.dayOfWeek) {
@@ -116,63 +132,47 @@ fun HabitFrequencyCard(
                     } else {
                         "$label: no scheduled occurrences"
                     }
+                    val rate = adherence.adherenceRate ?: 0f
+                    val isBest = adherence.adherenceRate != null && adherence.adherenceRate >= bestRate && bestRate > 0f
 
-                    Row(
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .weight(1f)
                             .semantics { contentDescription = rowA11y },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.width(36.dp)
+                            text = if (adherence.adherenceRate != null) "${rate.toInt()}%" else "—",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isBest) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isBest) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        // Adherence Progress Bar
+                        Spacer(modifier = Modifier.height(6.dp))
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .fillMaxWidth()
+                                .height(88.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                            contentAlignment = Alignment.BottomCenter
                         ) {
-                            if (adherence.adherenceRate != null && adherence.adherenceRate > 0f) {
+                            if (adherence.adherenceRate != null && rate > 0f) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth(adherence.adherenceRate / 100f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(accentColor)
+                                        .fillMaxWidth()
+                                        .fillMaxHeight((rate / 100f).coerceIn(0.06f, 1f))
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isBest) accentColor else accentColor.copy(alpha = 0.6f))
                                 )
                             }
                         }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        // Adherence Value Label (or '—' when 0 eligible)
-                        if (adherence.adherenceRate != null) {
-                            Text(
-                                text = "${adherence.adherenceRate.toInt()}%",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (adherence.adherenceRate >= 80f) accentColor else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.width(42.dp)
-                            )
-                        } else {
-                            Text(
-                                text = "—",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Normal,
-                                color = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.width(42.dp)
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isBest) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isBest) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

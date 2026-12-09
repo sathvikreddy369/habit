@@ -46,6 +46,16 @@ class BootReceiver : BroadcastReceiver() {
                         if (prefs.healthSyncEnabled) {
                             app.container.stepSyncScheduler.scheduleAllCheckpoints(zoneId)
                         }
+                        if (prefs.autoBackupEnabled && !prefs.autoBackupTreeUri.isNullOrBlank()) {
+                            app.container.autoBackupScheduler.scheduleWeeklyBackup(zoneId)
+                        }
+                        if (prefs.leetcodeSyncEnabled) {
+                            app.container.leetCodeSyncScheduler.scheduleDaily9Pm(zoneId)
+                        }
+                        app.container.database.customReminderDao().getEnabledList().forEach { reminder ->
+                            app.container.customReminderScheduler.schedule(reminder, zoneId)
+                        }
+                        com.habit1.app.platform.widget.WidgetUpdater.refreshAllWidgets(context)
                     } catch (t: Throwable) {
                         t.printStackTrace()
                     } finally {

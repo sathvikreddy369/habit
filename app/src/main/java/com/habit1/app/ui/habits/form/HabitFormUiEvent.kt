@@ -23,6 +23,8 @@ sealed interface HabitFormUiEvent {
     data class UpdateColor(val colorHex: String) : HabitFormUiEvent
     data class SelectCategory(val categoryId: String?) : HabitFormUiEvent
     data class CreateCategory(val name: String, val colorHex: String?, val icon: String?) : HabitFormUiEvent
+    data class SelectRoutineSlot(val routineSlot: com.habit1.app.domain.model.RoutineSlot) : HabitFormUiEvent
+    data class UpdateStackCue(val stackCue: String) : HabitFormUiEvent
     data object SaveHabit : HabitFormUiEvent
     data object ResetSaveState : HabitFormUiEvent
     data object ArchiveHabit : HabitFormUiEvent

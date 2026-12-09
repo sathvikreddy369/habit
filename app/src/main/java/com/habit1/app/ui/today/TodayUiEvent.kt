@@ -36,6 +36,9 @@ sealed interface TodayUiEvent {
     data class OpenNotesDialog(val habit: TodayHabitItem) : TodayUiEvent
     data object DismissNotesDialog : TodayUiEvent
     data class SaveNotes(val habitId: String, val notes: String?) : TodayUiEvent
+    data class OpenFocusTimer(val habit: TodayHabitItem) : TodayUiEvent
+    data object DismissFocusTimer : TodayUiEvent
+    data object ToggleRoutineGrouping : TodayUiEvent
 
     // Goal Management Dialogs & Actions
     data object OpenAddGoalDialog : TodayUiEvent

@@ -4,7 +4,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,10 +65,10 @@ fun DailyTrendLineChart(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -128,6 +130,14 @@ fun DailyTrendLineChart(
                                 selectedPoint = if (candidate.isEligible) candidate else null
                             }
                         }
+                        .pointerInput(points) {
+                            detectHorizontalDragGestures { change, _ ->
+                                val spacing = size.width / (points.size.coerceAtLeast(2) - 1).toFloat()
+                                val idx = ((change.position.x + spacing / 2) / spacing).toInt().coerceIn(0, points.size - 1)
+                                val candidate = points[idx]
+                                if (candidate.isEligible) selectedPoint = candidate
+                            }
+                        }
                 ) {
                     val w = size.width
                     val h = size.height
@@ -147,26 +157,56 @@ fun DailyTrendLineChart(
                     if (points.size < 2) return@Canvas
 
                     val stepX = w / (points.size - 1).toFloat()
-                    val path = Path()
-                    var started = false
-
-                    // Build line path connecting eligible days
-                    points.forEachIndexed { i, pt ->
+                    val coords = points.mapIndexedNotNull { i, pt ->
                         if (pt.isEligible) {
-                            val x = i * stepX
-                            val y = chartHeight - (pt.completionRate / 100f * chartHeight)
-                            if (!started) {
-                                path.moveTo(x, y)
-                                started = true
-                            } else {
-                                path.lineTo(x, y)
-                            }
-                        }
+                            Offset(i * stepX, chartHeight - (pt.completionRate / 100f * chartHeight))
+                        } else null
                     }
+                    if (coords.isEmpty()) return@Canvas
 
-                    // Stroke trend line
+                    // Average reference line
+                    val avgRate = eligiblePoints.map { it.completionRate }.average().toFloat()
+                    val avgY = chartHeight - (avgRate / 100f * chartHeight)
+                    drawLine(
+                        color = accentColor.copy(alpha = 0.35f),
+                        start = Offset(0f, avgY),
+                        end = Offset(w, avgY),
+                        strokeWidth = 1.5f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                    )
+
+                    val splinePath = Path()
+                    val fillPath = Path()
+                    splinePath.moveTo(coords.first().x, coords.first().y)
+                    fillPath.moveTo(coords.first().x, chartHeight)
+                    fillPath.lineTo(coords.first().x, coords.first().y)
+
+                    for (i in 0 until coords.size - 1) {
+                        val p0 = coords[i]
+                        val p1 = coords[i + 1]
+                        val cx = (p0.x + p1.x) / 2f
+                        splinePath.cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+                        fillPath.cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+                    }
+                    fillPath.lineTo(coords.last().x, chartHeight)
+                    fillPath.close()
+
+                    // Gradient area fill under spline
                     drawPath(
-                        path = path,
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = 0.28f),
+                                accentColor.copy(alpha = 0.02f)
+                            ),
+                            startY = 0f,
+                            endY = chartHeight
+                        )
+                    )
+
+                    // Stroke smooth spline line
+                    drawPath(
+                        path = splinePath,
                         color = accentColor,
                         style = Stroke(
                             width = 3.dp.toPx(),
@@ -175,7 +215,7 @@ fun DailyTrendLineChart(
                         )
                     )
 
-                    // Draw interactive dots
+                    // Draw interactive dots & vertical crosshair for selected point
                     points.forEachIndexed { i, pt ->
                         if (pt.isEligible) {
                             val x = i * stepX
@@ -183,17 +223,26 @@ fun DailyTrendLineChart(
                             val isSelected = selectedPoint?.date == pt.date
 
                             if (isSelected) {
+                                drawLine(
+                                    color = accentColor.copy(alpha = 0.45f),
+                                    start = Offset(x, 0f),
+                                    end = Offset(x, chartHeight),
+                                    strokeWidth = 1.5f,
+                                    pathEffect = dashEffect
+                                )
                                 drawCircle(
                                     color = accentColor.copy(alpha = 0.25f),
                                     radius = 10.dp.toPx(),
                                     center = Offset(x, y)
                                 )
                             }
-                            drawCircle(
-                                color = if (isSelected) Color.White else accentColor,
-                                radius = if (isSelected) 5.dp.toPx() else 3.dp.toPx(),
-                                center = Offset(x, y)
-                            )
+                            if (points.size <= 35 || isSelected) {
+                                drawCircle(
+                                    color = if (isSelected) Color.White else accentColor,
+                                    radius = if (isSelected) 5.dp.toPx() else 2.5.dp.toPx(),
+                                    center = Offset(x, y)
+                                )
+                            }
                             if (isSelected) {
                                 drawCircle(
                                     color = accentColor,

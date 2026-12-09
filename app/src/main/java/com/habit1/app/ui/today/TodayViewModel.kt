@@ -73,13 +73,15 @@ class TodayViewModel(
     private val collapsedCategoryIdsFlow = MutableStateFlow<Set<String>>(emptySet())
     private val manualCategoryGroupingFlow = MutableStateFlow<Boolean?>(null)
     private val categoriesFlow = categoryRepository?.observeAllCategories() ?: flowOf(emptyList())
-    private val preferencesCategoryGroupingFlow = userPreferences?.userPreferencesFlow?.map { it.categoryGroupingEnabled } ?: flowOf(false)
+    private val preferencesFlow = userPreferences?.userPreferencesFlow ?: flowOf(com.habit1.app.data.local.preferences.UserPreferences())
 
     // Habit Action Sheet & Dialog flows (Phase 2)
     private val activeActionSheetHabitFlow = MutableStateFlow<TodayHabitItem?>(null)
     private val isActionSheetOpenFlow = MutableStateFlow(false)
     private val numericDialogHabitFlow = MutableStateFlow<TodayHabitItem?>(null)
     private val notesDialogHabitFlow = MutableStateFlow<TodayHabitItem?>(null)
+    private val focusTimerHabitFlow = MutableStateFlow<TodayHabitItem?>(null)
+    private val routineGroupingFlow = MutableStateFlow(false)
     private val lastClearedRecordFlow = MutableStateFlow<Pair<String, HabitRecordEntity>?>(null)
 
     // UI state flows for goals, reviews, and expansion
@@ -103,11 +105,18 @@ class TodayViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<TodayUiState> = currentDateFlow.flatMapLatest { date ->
         val dateString = DateTimeUtils.formatDate(date)
+        val today = DateTimeUtils.today(zoneId)
+        val weekStartStr = DateTimeUtils.formatDate(today.minusDays(6))
+        val weekEndStr = DateTimeUtils.formatDate(today)
+        val dayAndWeekRecordsFlow = combine(
+            habitRecordRepository.observeRecordsForDate(dateString),
+            habitRecordRepository.observeRecordsForDateRange(weekStartStr, weekEndStr)
+        ) { dayRecs, weekRecs -> dayRecs to weekRecs }
         val reviewFlow = dailyReviewRepository?.observeReview(dateString) ?: flowOf(null)
 
         combine(
             habitRepository.observeActiveHabits(),
-            habitRecordRepository.observeRecordsForDate(dateString),
+            dayAndWeekRecordsFlow,
             dailyGoalRepository.observeGoalsForDate(dateString),
             reviewFlow,
             userMessageFlow,
@@ -125,15 +134,19 @@ class TodayViewModel(
             notesDialogHabitFlow,
             lastClearedRecordFlow,
             categoriesFlow,
-            preferencesCategoryGroupingFlow,
+            preferencesFlow,
             manualCategoryGroupingFlow,
             selectedCategoryFilterFlow,
-            collapsedCategoryIdsFlow
+            collapsedCategoryIdsFlow,
+            focusTimerHabitFlow,
+            routineGroupingFlow
         ) { args: Array<Any?> ->
             @Suppress("UNCHECKED_CAST")
             val activeEntities = args[0] as List<com.habit1.app.data.local.db.entity.HabitEntity>
             @Suppress("UNCHECKED_CAST")
-            val recordEntities = args[1] as List<HabitRecordEntity>
+            val recordsPair = args[1] as Pair<List<HabitRecordEntity>, List<HabitRecordEntity>>
+            val recordEntities = recordsPair.first
+            val weekRecordEntities = recordsPair.second
             @Suppress("UNCHECKED_CAST")
             val goalWithSubtasksList = args[2] as List<com.habit1.app.data.local.db.entity.DailyGoalWithSubtasks>
             val reviewEntity = args[3] as DailyReviewEntity?
@@ -157,7 +170,8 @@ class TodayViewModel(
             val lastClearedRecord = args[17] as Pair<String, HabitRecordEntity>?
             @Suppress("UNCHECKED_CAST")
             val categoryEntities = args[18] as List<com.habit1.app.data.local.db.entity.CategoryEntity>
-            val prefCategoryGrouping = args[19] as Boolean
+            val userPrefs = args[19] as com.habit1.app.data.local.preferences.UserPreferences
+            val prefCategoryGrouping = userPrefs.categoryGroupingEnabled
             val manualCategoryGrouping = args[20] as Boolean?
             val selectedCategoryFilter = args[21] as String?
             @Suppress("UNCHECKED_CAST")
@@ -254,7 +268,10 @@ class TodayViewModel(
                     categoryId = category?.id,
                     categoryName = category?.name,
                     categoryColorHex = category?.colorHex,
-                    categoryIcon = category?.icon
+                    categoryIcon = category?.icon,
+                    routineSlot = habit.routineSlot,
+                    stackCue = habit.stackCue,
+                    syncSource = record?.syncSource
                 )
             }
 
@@ -375,11 +392,46 @@ class TodayViewModel(
                 0.0f
             }
 
+            val focusTimerHabit = args[23] as TodayHabitItem?
+            val routineGroupingEnabled = args[24] as Boolean
+            val sortedHabits = if (routineGroupingEnabled) {
+                finalHabits.sortedBy { it.routineSlot.sortOrder }
+            } else {
+                finalHabits
+            }
+
+            val weeklyCompletionRatios = (0L..6L).associate { offset ->
+                val d = DateTimeUtils.today(zoneId).minusDays(offset)
+                val dStr = DateTimeUtils.formatDate(d)
+                val scheduledForDay = habits.filter { h ->
+                    !d.isBefore(h.startDate) &&
+                        !h.isPaused &&
+                        evaluateSchedule.isScheduledOn(h, d, zoneId)
+                }
+                val ratio = if (scheduledForDay.isEmpty()) {
+                    0f
+                } else {
+                    val completedIds = weekRecordEntities
+                        .filter { it.date == dStr && (it.isCompleted || it.status == HabitRecordStatus.DONE.name) }
+                        .map { it.habitId }
+                        .toSet()
+                    val doneCount = scheduledForDay.count { it.id in completedIds }
+                    (doneCount.toFloat() / scheduledForDay.size.toFloat()).coerceIn(0f, 1f)
+                }
+                d to ratio
+            }
+            val potdLabel = if (userPrefs.leetcodeSyncEnabled && !userPrefs.leetcodeLastPotdTitle.isNullOrBlank()) {
+                val diff = userPrefs.leetcodeLastPotdDifficulty?.takeIf { it.isNotBlank() }?.let { " • $it" } ?: ""
+                "POTD: ${userPrefs.leetcodeLastPotdTitle}$diff"
+            } else {
+                null
+            }
+
             TodayUiState(
                 currentDate = date,
                 todayDate = DateTimeUtils.today(zoneId),
                 formattedDate = date.format(dateFormatter),
-                habits = finalHabits,
+                habits = sortedHabits,
                 unscheduledHabits = unscheduledHabitUiItems,
                 goals = goalUiItems,
                 completedHabitsCount = completedHabitsCount,
@@ -404,6 +456,12 @@ class TodayViewModel(
                 isActionSheetOpen = isActionSheetOpen,
                 numericDialogHabit = numericDialogHabit,
                 notesDialogHabit = notesDialogHabit,
+                focusTimerHabit = focusTimerHabit,
+                precisionDotMatrix = userPrefs.precisionDotMatrix,
+                weeklyCompletionRatios = weeklyCompletionRatios,
+                leetcodeSyncEnabled = userPrefs.leetcodeSyncEnabled,
+                leetcodePotdLabel = potdLabel,
+                routineGroupingEnabled = routineGroupingEnabled,
                 categoryGroupingEnabled = categoryGroupingEnabled,
                 selectedCategoryFilter = selectedCategoryFilter,
                 categories = domainCategories,
@@ -484,6 +542,14 @@ class TodayViewModel(
                 }
                 is TodayUiEvent.DismissNotesDialog -> notesDialogHabitFlow.value = null
                 is TodayUiEvent.SaveNotes -> handleSaveNotes(event.habitId, event.notes)
+                is TodayUiEvent.OpenFocusTimer -> {
+                    focusTimerHabitFlow.value = event.habit
+                    isActionSheetOpenFlow.value = false
+                }
+                is TodayUiEvent.DismissFocusTimer -> focusTimerHabitFlow.value = null
+                is TodayUiEvent.ToggleRoutineGrouping -> {
+                    routineGroupingFlow.value = !routineGroupingFlow.value
+                }
 
                 // Goal dialogs and actions
                 is TodayUiEvent.OpenAddGoalDialog -> isAddGoalDialogOpenFlow.value = true

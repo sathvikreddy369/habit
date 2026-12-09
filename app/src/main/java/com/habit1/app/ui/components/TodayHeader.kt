@@ -5,6 +5,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,17 +49,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
-/**
- * Compact, unified daily overview dashboard for the Today / Home screen.
- *
- * Implements:
- * - Integrated 7-day bounded date stepper navigation with past-date context indicator.
- * - Prominent but compact radial completion donut (54dp).
- * - Exact habit completion counts and clear remaining habits indicator.
- * - Non-intrusive daily goals status.
- * - Elegant empty state when no habits are scheduled.
- */
 @Composable
 fun TodayHeader(
     formattedDate: String,
@@ -72,6 +68,11 @@ fun TodayHeader(
     completedGoalsCount: Int = 0,
     totalGoalsCount: Int = 0,
     goalProgress: Float = 0.0f,
+    currentDate: LocalDate = LocalDate.now(),
+    todayDate: LocalDate = LocalDate.now(),
+    onSelectDate: (LocalDate) -> Unit = {},
+    precisionDotMatrix: Boolean = true,
+    weeklyCompletionRatios: Map<LocalDate, Float> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     val animatedHabitProgress by animateFloatAsState(
@@ -82,12 +83,12 @@ fun TodayHeader(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
             modifier = Modifier
@@ -185,6 +186,95 @@ fun TodayHeader(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
+
+            // 1.5. 7-DAY INTERACTIVE WEEK PILL STRIP
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                for (offset in 6 downTo 0) {
+                    val dayDate = todayDate.minusDays(offset.toLong())
+                    val isSelected = dayDate == currentDate
+                    val ratio = (weeklyCompletionRatios[dayDate] ?: 0f).coerceIn(0f, 1f)
+                    val dayLetter = dayDate.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+                        },
+                        border = if (!isSelected && ratio > 0f) {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        } else {
+                            null
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onSelectDate(dayDate) }
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)
+                        ) {
+                            Text(
+                                text = dayLetter,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = dayDate.dayOfMonth.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            // Proportional completion bar (shows % achieved like 4/5 -> 80% filled)
+                            val track = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                            val fill = when {
+                                isSelected -> MaterialTheme.colorScheme.onPrimary
+                                ratio >= 1f -> Color(0xFF00C853)
+                                else -> MaterialTheme.colorScheme.primary
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(track)
+                            ) {
+                                if (ratio > 0f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(ratio)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(fill)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             // 2. RADIAL COMPLETION DONUT & REMAINING SUMMARY ROW
             Row(
@@ -297,6 +387,29 @@ fun TodayHeader(
                             text = "Daily Goals: $completedGoalsCount of $totalGoalsCount completed",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            if (precisionDotMatrix && totalScheduledHabitsCount > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                val filledCells = (animatedHabitProgress * 20f).toInt().coerceIn(0, 20)
+                val allDone = completedHabitsCount == totalScheduledHabitsCount
+                val cellColor = if (allDone) Color(0xFF00C853) else MaterialTheme.colorScheme.primary
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    for (i in 0 until 20) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(
+                                    if (i < filledCells) cellColor else MaterialTheme.colorScheme.outlineVariant
+                                )
                         )
                     }
                 }

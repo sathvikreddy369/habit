@@ -81,6 +81,8 @@ fun HabitCard(
     onCompleteToTarget: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onOpenActionSheet: (() -> Unit)? = null,
+    onOpenFocusTimer: (() -> Unit)? = null,
+    potdSubtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
     var showValueDialog by remember { mutableStateOf(false) }
@@ -125,17 +127,21 @@ fun HabitCard(
                 onClick = { onClick?.invoke() },
                 onLongClick = { onOpenActionSheet?.invoke() }
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            containerColor = if (habitItem.isCompleted) {
+                Color(0xFF00C853).copy(alpha = 0.08f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(
             width = 1.dp,
             color = if (habitItem.isCompleted) {
-                habitColor.copy(alpha = 0.35f)
+                Color(0xFF00C853).copy(alpha = 0.45f)
             } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                MaterialTheme.colorScheme.outlineVariant
             }
         )
     ) {
@@ -252,6 +258,44 @@ fun HabitCard(
                         }
                     }
 
+                    if (!habitItem.stackCue.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "After ${habitItem.stackCue}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    if (habitItem.syncSource == "HEALTH_CONNECT") {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "Samsung Health",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+
+                    if (!potdSubtitle.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = potdSubtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
                     if (!habitItem.notes.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -360,10 +404,32 @@ fun HabitCard(
                         }
                     }
 
-                    // Right: Compact tactile steppers & direct entry pill
+                    // Right: Compact tactile steppers & direct entry pill (+ Focus Timer for DURATION)
                     Row(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (habitItem.measurementType is MeasurementType.Duration && onOpenFocusTimer != null) {
+                            Surface(
+                                onClick = onOpenFocusTimer,
+                                shape = RoundedCornerShape(12.dp),
+                                color = habitColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, habitColor.copy(alpha = 0.4f)),
+                                modifier = Modifier.height(38.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                ) {
+                                    Text(
+                                        text = "▶ Focus",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = habitColor
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
                         // Decrement Button (>=48dp touch target)
                         OutlinedIconButton(
                             onClick = onDecrement,
@@ -430,6 +496,38 @@ fun HabitCard(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                        }
+                    }
+                }
+
+                // Quick-Log Preset Chips for fast 1-tap quantitative increments
+                if (onSetValue != null && habitItem.syncSource != "HEALTH_CONNECT") {
+                    val presets: List<Pair<String, Double>> = when {
+                        habitItem.measurementType is MeasurementType.Duration -> listOf("+15m" to 15.0, "+30m" to 30.0)
+                        habitItem.targetValue >= 1000.0 -> listOf("+500" to 500.0, "+1k" to 1000.0)
+                        habitItem.targetValue >= 20.0 -> listOf("+5" to 5.0, "+10" to 10.0)
+                        else -> listOf("+1" to 1.0, "+2" to 2.0)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        presets.forEach { (label, delta) ->
+                            Surface(
+                                onClick = { onSetValue(habitItem.actualValue + delta) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -630,6 +728,196 @@ private fun BooleanActionGroup(
                     tint = doneIconColor,
                     modifier = Modifier.size(22.dp)
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Compact 2-column Expressive Bento tile for Boolean habits on the Today screen.
+ * Preserves mutually exclusive Done/Missed actions, inline status, and >=48dp touch targets.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun BooleanBentoTile(
+    habitItem: TodayHabitItem,
+    onToggle: () -> Unit,
+    onMarkMissed: () -> Unit,
+    onClick: () -> Unit,
+    onOpenActionSheet: () -> Unit,
+    potdSubtitle: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val habitColor = HabitColors.parseColor(habitItem.colorHex)
+    val isDone = habitItem.status == HabitRecordStatus.DONE
+    val isMissed = habitItem.status == HabitRecordStatus.MISSED
+    val isSkipped = habitItem.status == HabitRecordStatus.SKIPPED
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onOpenActionSheet
+            ),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = when {
+                isDone -> Color(0xFF00C853).copy(alpha = 0.09f)
+                isMissed -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f)
+                else -> MaterialTheme.colorScheme.surfaceContainerLow
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = when {
+                isDone -> Color(0xFF00C853).copy(alpha = 0.45f)
+                isMissed -> MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(habitColor.copy(alpha = 0.14f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.TaskAlt,
+                        contentDescription = null,
+                        tint = habitColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (habitItem.streakResult.currentStreak > 0) {
+                        Text(
+                            text = "${habitItem.streakResult.currentStreak}d",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = habitColor
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                    }
+                    IconButton(
+                        onClick = onOpenActionSheet,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .semantics { contentDescription = "Options for ${habitItem.name}" }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            Column {
+                Text(
+                    text = habitItem.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val statusText = when {
+                    isDone -> "Done"
+                    isMissed -> "Missed"
+                    isSkipped -> "Skipped"
+                    !habitItem.stackCue.isNullOrBlank() -> "After ${habitItem.stackCue}"
+                    else -> "• Not done"
+                }
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = when {
+                        isDone -> habitColor
+                        isMissed -> MaterialTheme.colorScheme.error
+                        isSkipped -> Color(0xFFFB8C00)
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!potdSubtitle.isNullOrBlank()) {
+                    Text(
+                        text = potdSubtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Missed (X)
+                Surface(
+                    onClick = onMarkMissed,
+                    shape = CircleShape,
+                    color = if (isMissed) MaterialTheme.colorScheme.error else Color.Transparent,
+                    border = BorderStroke(
+                        if (isMissed) 0.dp else 1.2.dp,
+                        if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .semantics { contentDescription = "Mark ${habitItem.name} missed" }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = null,
+                            tint = if (isMissed) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                // Done (Check)
+                Surface(
+                    onClick = onToggle,
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isDone) habitColor else habitColor.copy(alpha = 0.12f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .semantics {
+                            contentDescription = if (isDone) "Mark ${habitItem.name} not completed" else "Mark ${habitItem.name} completed"
+                        }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = if (isDone) Color.White else habitColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
         }
     }

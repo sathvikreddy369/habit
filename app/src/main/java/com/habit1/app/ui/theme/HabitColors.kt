@@ -14,51 +14,26 @@ object HabitColors {
     val DEFAULT_COLOR = Color(0xFFF08A6C)
 
     /**
-     * Curated palette colors across multiple tonal families (Warm, Cool, Vibrant, Earthy, Monochrome)
-     * giving users a wide variety of colors to choose from.
+     * Curated 16-tone Editorial Palette: restrained, cohesive tones that harmonize
+     * across Light, Dark, and AMOLED Black themes without visual clutter.
      */
     val PALETTE: List<Pair<String, Color>> = listOf(
-        // Warm & Corals
-        Pair("#F08A6C", Color(0xFFF08A6C)), // Peach / Coral (Default)
-        Pair("#FF7043", Color(0xFFFF7043)), // Deep Orange
-        Pair("#FFA726", Color(0xFFFFA726)), // Amber
-        Pair("#FFCA28", Color(0xFFFFCA28)), // Golden Yellow
-        Pair("#E57373", Color(0xFFE57373)), // Soft Red
-        Pair("#EF5350", Color(0xFFEF5350)), // Crimson Red
-        Pair("#EC407A", Color(0xFFEC407A)), // Rose Pink
-        Pair("#F48FB1", Color(0xFFF48FB1)), // Soft Blush Pink
-
-        // Purples & Violets
-        Pair("#AB47BC", Color(0xFFAB47BC)), // Orchid Purple
-        Pair("#7E57C2", Color(0xFF7E57C2)), // Deep Purple
-        Pair("#9575CD", Color(0xFF9575CD)), // Lavender
-        Pair("#5C6BC0", Color(0xFF5C6BC0)), // Indigo
-
-        // Blues & Cyans
-        Pair("#3F51B5", Color(0xFF3F51B5)), // Royal Blue
-        Pair("#42A5F5", Color(0xFF42A5F5)), // Sky Blue
-        Pair("#29B6F6", Color(0xFF29B6F6)), // Cerulean
-        Pair("#00BCD4", Color(0xFF00BCD4)), // Cyan
-        Pair("#26C6DA", Color(0xFF26C6DA)), // Aqua
-        Pair("#009688", Color(0xFF009688)), // Deep Teal
-        Pair("#26A69A", Color(0xFF26A69A)), // Mint Teal
-
-        // Greens & Limes
-        Pair("#43A047", Color(0xFF43A047)), // Emerald
-        Pair("#66BB6A", Color(0xFF66BB6A)), // Leaf Green
-        Pair("#81C784", Color(0xFF81C784)), // Sage Green
-        Pair("#9CCC65", Color(0xFF9CCC65)), // Lime
-        Pair("#D4E157", Color(0xFFD4E157)), // Olive Lime
-
-        // Earth, Slates & Monochromes
-        Pair("#8D6E63", Color(0xFF8D6E63)), // Warm Brown
-        Pair("#A1887F", Color(0xFFA1887F)), // Taupe
-        Pair("#78909C", Color(0xFF78909C)), // Slate Blue
-        Pair("#90A4AE", Color(0xFF90A4AE)), // Cool Grey
-        Pair("#607D8B", Color(0xFF607D8B)), // Blue Grey
-        Pair("#B0BEC5", Color(0xFFB0BEC5)), // Silver Grey
-        Pair("#E0E0E0", Color(0xFFE0E0E0)), // White Smoke
-        Pair("#424242", Color(0xFF424242))  // Charcoal
+        Pair("#F08A6C", Color(0xFFF08A6C)), // Muted Coral (Default)
+        Pair("#5C7AEA", Color(0xFF5C7AEA)), // Cobalt
+        Pair("#2D9CDB", Color(0xFF2D9CDB)), // Cerulean
+        Pair("#4BA3C3", Color(0xFF4BA3C3)), // Steel Blue
+        Pair("#27AE60", Color(0xFF27AE60)), // Sage Emerald
+        Pair("#52B788", Color(0xFF52B788)), // Meadow Sage
+        Pair("#16A085", Color(0xFF16A085)), // Deep Teal
+        Pair("#E67E22", Color(0xFFE67E22)), // Warm Amber
+        Pair("#D4A373", Color(0xFFD4A373)), // Sand Gold
+        Pair("#E06C75", Color(0xFFE06C75)), // Soft Terracotta
+        Pair("#D96B98", Color(0xFFD96B98)), // Dusty Rose
+        Pair("#8E6CE0", Color(0xFF8E6CE0)), // Soft Violet
+        Pair("#8D7B68", Color(0xFF8D7B68)), // Warm Taupe
+        Pair("#64748B", Color(0xFF64748B)), // Cool Slate
+        Pair("#94A3B8", Color(0xFF94A3B8)), // Silver Mist
+        Pair("#334155", Color(0xFF334155))  // Graphite
     )
 
     /**

@@ -20,21 +20,21 @@ val OnTertiaryLight = Color(0xFFFFFFFF)
 val TertiaryContainerLight = Color(0xFFAEF0E1)
 val OnTertiaryContainerLight = Color(0xFF00201B)
 
-val BackgroundLight = Color(0xFFF7F9FC)
-val OnBackgroundLight = Color(0xFF181C1F)
+val BackgroundLight = Color(0xFFF7F8FA)
+val OnBackgroundLight = Color(0xFF111318)
 val SurfaceLight = Color(0xFFFFFFFF)
-val OnSurfaceLight = Color(0xFF181C1F)
-val SurfaceVariantLight = Color(0xFFDFE4EB)
-val OnSurfaceVariantLight = Color(0xFF42474E)
+val OnSurfaceLight = Color(0xFF111318)
+val SurfaceVariantLight = Color(0xFFE6E9EF)
+val OnSurfaceVariantLight = Color(0xFF4A505C)
 
 val SurfaceContainerLowestLight = Color(0xFFFFFFFF)
-val SurfaceContainerLowLight = Color(0xFFF2F5F8)
-val SurfaceContainerLight = Color(0xFFEBEFF4)
-val SurfaceContainerHighLight = Color(0xFFE4E9EE)
-val SurfaceContainerHighestLight = Color(0xFFDEE3E8)
+val SurfaceContainerLowLight = Color(0xFFF2F4F7)
+val SurfaceContainerLight = Color(0xFFEBEEF3)
+val SurfaceContainerHighLight = Color(0xFFE3E7EE)
+val SurfaceContainerHighestLight = Color(0xFFDADFE7)
 
-val OutlineLight = Color(0xFF72787F)
-val OutlineVariantLight = Color(0xFFD5DBE2)
+val OutlineLight = Color(0xFF747B86)
+val OutlineVariantLight = Color(0xFFE0E4EB)
 
 // Dark Theme Colors (Deep Charcoal)
 val PrimaryDark = Color(0xFF8CCDF2)
@@ -72,12 +72,24 @@ val OutlineVariantDark = Color(0xFF2B333B)
 val BackgroundAmoled = Color(0xFF000000)
 val SurfaceAmoled = Color(0xFF000000)
 val SurfaceContainerLowestAmoled = Color(0xFF000000)
-val SurfaceContainerLowAmoled = Color(0xFF080B0E)
-val SurfaceContainerAmoled = Color(0xFF111418)
-val SurfaceContainerHighAmoled = Color(0xFF1A1F24)
-val SurfaceContainerHighestAmoled = Color(0xFF232930)
-val SurfaceVariantAmoled = Color(0xFF1C2228)
-val OutlineVariantAmoled = Color(0xFF222930)
+val SurfaceContainerLowAmoled = Color(0xFF0B0B0E)
+val SurfaceContainerAmoled = Color(0xFF111216)
+val SurfaceContainerHighAmoled = Color(0xFF181A20)
+val SurfaceContainerHighestAmoled = Color(0xFF202229)
+val SurfaceVariantAmoled = Color(0xFF16181D)
+val OutlineVariantAmoled = Color(0xFF232328)
+
+// Precision Editorial Accent Presets
+object PrecisionAccents {
+    val presets = listOf(
+        "#FF2D2D" to "Signal Red",
+        "#00B8D4" to "Electric Cyan",
+        "#00C853" to "Phosphor Green",
+        "#1F5874" to "Cobalt Slate",
+        "#FF9100" to "Amber Pulse",
+        "#111318" to "Monochrome Ink"
+    )
+}
 
 // Accent / Status Colors (Calm, accessible, non-gamified)
 val SuccessColor = Color(0xFF2E7D52)
