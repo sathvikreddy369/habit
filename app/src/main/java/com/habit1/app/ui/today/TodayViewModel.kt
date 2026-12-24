@@ -80,7 +80,6 @@ class TodayViewModel(
     private val isActionSheetOpenFlow = MutableStateFlow(false)
     private val numericDialogHabitFlow = MutableStateFlow<TodayHabitItem?>(null)
     private val notesDialogHabitFlow = MutableStateFlow<TodayHabitItem?>(null)
-    private val focusTimerHabitFlow = MutableStateFlow<TodayHabitItem?>(null)
     private val routineGroupingFlow = MutableStateFlow(false)
     private val lastClearedRecordFlow = MutableStateFlow<Pair<String, HabitRecordEntity>?>(null)
 
@@ -138,7 +137,6 @@ class TodayViewModel(
             manualCategoryGroupingFlow,
             selectedCategoryFilterFlow,
             collapsedCategoryIdsFlow,
-            focusTimerHabitFlow,
             routineGroupingFlow
         ) { args: Array<Any?> ->
             @Suppress("UNCHECKED_CAST")
@@ -392,8 +390,7 @@ class TodayViewModel(
                 0.0f
             }
 
-            val focusTimerHabit = args[23] as TodayHabitItem?
-            val routineGroupingEnabled = args[24] as Boolean
+            val routineGroupingEnabled = args[23] as Boolean
             val sortedHabits = if (routineGroupingEnabled) {
                 finalHabits.sortedBy { it.routineSlot.sortOrder }
             } else {
@@ -420,7 +417,8 @@ class TodayViewModel(
                 }
                 d to ratio
             }
-            val potdLabel = if (userPrefs.leetcodeSyncEnabled && !userPrefs.leetcodeLastPotdTitle.isNullOrBlank()) {
+            val potdLabel = if (userPrefs.leetcodeSyncEnabled &&
+                userPrefs.leetcodeLastPotdDate == dateString && !userPrefs.leetcodeLastPotdTitle.isNullOrBlank()) {
                 val diff = userPrefs.leetcodeLastPotdDifficulty?.takeIf { it.isNotBlank() }?.let { " • $it" } ?: ""
                 "POTD: ${userPrefs.leetcodeLastPotdTitle}$diff"
             } else {
@@ -436,6 +434,8 @@ class TodayViewModel(
                 goals = goalUiItems,
                 completedHabitsCount = completedHabitsCount,
                 totalScheduledHabitsCount = totalHabitsCount,
+                missedHabitsCount = habitUiItems.count { it.status == HabitRecordStatus.MISSED },
+                skippedHabitsCount = habitUiItems.count { it.status == HabitRecordStatus.SKIPPED },
                 completedGoalsCount = completedGoalsCount,
                 totalGoalsCount = totalGoalsCount,
                 habitProgress = habitProgress,
@@ -456,7 +456,6 @@ class TodayViewModel(
                 isActionSheetOpen = isActionSheetOpen,
                 numericDialogHabit = numericDialogHabit,
                 notesDialogHabit = notesDialogHabit,
-                focusTimerHabit = focusTimerHabit,
                 precisionDotMatrix = userPrefs.precisionDotMatrix,
                 weeklyCompletionRatios = weeklyCompletionRatios,
                 leetcodeSyncEnabled = userPrefs.leetcodeSyncEnabled,
@@ -542,11 +541,6 @@ class TodayViewModel(
                 }
                 is TodayUiEvent.DismissNotesDialog -> notesDialogHabitFlow.value = null
                 is TodayUiEvent.SaveNotes -> handleSaveNotes(event.habitId, event.notes)
-                is TodayUiEvent.OpenFocusTimer -> {
-                    focusTimerHabitFlow.value = event.habit
-                    isActionSheetOpenFlow.value = false
-                }
-                is TodayUiEvent.DismissFocusTimer -> focusTimerHabitFlow.value = null
                 is TodayUiEvent.ToggleRoutineGrouping -> {
                     routineGroupingFlow.value = !routineGroupingFlow.value
                 }

@@ -34,7 +34,11 @@ data class BackupPayloadDto(
     val goals: List<DailyGoalBackupDto> = emptyList(),
     val subtasks: List<GoalSubtaskBackupDto> = emptyList(),
     val reviews: List<DailyReviewBackupDto> = emptyList(),
-    val aggregates: List<DailyGoalHistoryAggregateBackupDto> = emptyList()
+    val aggregates: List<DailyGoalHistoryAggregateBackupDto> = emptyList(),
+    // Keep the canonical checksum of older backups intact.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val events: List<com.habit1.app.data.local.db.CalendarEvent> = emptyList()
 )
 
 @Serializable

@@ -421,6 +421,7 @@ class SettingsViewModel(
         _uiState.update { it.copy(appLockEnabled = enabled) }
         viewModelScope.launch {
             userPreferences.updateAppLockEnabled(enabled)
+            appContext?.let { com.habit1.app.platform.widget.EventsWidgetProvider.refresh(it) }
             if (!enabled) {
                 appLockManager?.unlock()
             }
@@ -605,6 +606,7 @@ class SettingsViewModel(
             }
             val result = backupRepository.restoreBackup(uri, mode)
             result.onSuccess { summary ->
+                appContext?.let { com.habit1.app.platform.widget.EventsWidgetProvider.refresh(it) }
                 val modeDesc = if (mode == RestoreMode.ReplaceAll) "replaced" else "merged"
                 _uiState.update {
                     it.copy(
@@ -666,7 +668,7 @@ class SettingsViewModel(
                         )
                     )
                 }
-                leetCodeSyncScheduler?.scheduleDaily9Pm()
+                leetCodeSyncScheduler?.ensureScheduled(userPreferences.userPreferencesFlow.first().leetcodeLastCheckEpochMillis)
             } else {
                 leetCodeSyncScheduler?.cancel()
             }

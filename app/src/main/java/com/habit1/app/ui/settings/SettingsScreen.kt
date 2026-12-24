@@ -529,7 +529,7 @@ private fun SettingsHubContent(
             subtitle = buildString {
                 append(if (uiState.healthSyncEnabled) "Health ON" else "Health OFF")
                 append(" • ")
-                append(if (uiState.leetcodeSyncEnabled) "LC 9PM" else "LC OFF")
+                append(if (uiState.leetcodeSyncEnabled) "LC 5:45 AM" else "LC OFF")
             },
             onClick = { onOpenPage(SettingsPage.SOURCES) },
             modifier = Modifier.weight(1f)
@@ -879,9 +879,9 @@ private fun ConnectedSourcesSubScreen(
                 Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text("LeetCode POTD (9:00 PM)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("LeetCode POTD", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = "Single daily ~7 KB check (<0.1% battery). Skipped if already Done.",
+                        text = "Daily at 5:45 AM. Waits for internet if offline.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

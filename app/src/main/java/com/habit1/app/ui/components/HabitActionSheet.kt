@@ -270,10 +270,10 @@ fun HabitActionSheet(
                 }
             }
 
-            // Action: Clear Record
+            // Action: Clear progress
             if (habitItem.status != HabitRecordStatus.UNRECORDED) {
                 ListItem(
-                    headlineContent = { Text("Clear Record", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.error) },
+                    headlineContent = { Text("Clear progress", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.error) },
                     supportingContent = { Text("Deletes record and reverts to unrecorded") },
                     leadingContent = {
                         Icon(

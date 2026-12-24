@@ -66,6 +66,7 @@ import com.habit1.app.ui.components.RecordBreakdownCard
 @Composable
 fun GlobalAnalyticsScreen(
     viewModel: GlobalAnalyticsViewModel,
+    onSwitch: () -> Unit,
     onInspectHabit: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -77,20 +78,7 @@ fun GlobalAnalyticsScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "ANALYTICS // PRECISION",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "Analytics",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
+                title = { com.habit1.app.ui.components.ReportSelector(false, onSwitch) },
                 actions = {
                     IconButton(
                         onClick = onNavigateToSettings,

@@ -98,6 +98,17 @@ class BackupChecksumCalculatorTest {
     }
 
     @Test
+    fun eventsAreChecksummedWithoutChangingLegacyPayloads() {
+        val payload = createSamplePayload()
+        val original = BackupChecksumCalculator.toCanonicalJson(payload)
+        assertFalse(original.contains("\"events\""))
+        val event = com.habit1.app.data.local.db.CalendarEvent("id", "Birthday", "2026-12-25", 1L)
+        val updated = payload.copy(events = listOf(event))
+        assertFalse(BackupChecksumCalculator.verifyChecksum(updated, BackupChecksumCalculator.computeChecksum(payload)))
+        assertTrue(BackupChecksumCalculator.toCanonicalJson(updated).contains("Birthday"))
+    }
+
+    @Test
     fun testChecksumDeterministic() {
         val payload1 = createSamplePayload()
         val payload2 = createSamplePayload()

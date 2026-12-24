@@ -52,7 +52,6 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_CUSTOM_REMINDER = "com.habit1.app.ACTION_CUSTOM_REMINDER"
         const val EXTRA_CUSTOM_REMINDER_ID = "extra_custom_reminder_id"
 
-        const val ACTION_LEETCODE_SYNC = "com.habit1.app.ACTION_LEETCODE_SYNC"
     }
 
     private val evaluateSchedule = EvaluateScheduleUseCase()
@@ -68,7 +67,6 @@ class AlarmReceiver : BroadcastReceiver() {
             ACTION_HEALTH_STEP_SYNC -> handleHealthStepSync(context, intent)
             ACTION_AUTO_BACKUP -> handleAutoBackup(context)
             ACTION_CUSTOM_REMINDER -> handleCustomReminder(context, intent)
-            ACTION_LEETCODE_SYNC -> handleLeetCodeSync(context)
         }
     }
 
@@ -298,37 +296,6 @@ class AlarmReceiver : BroadcastReceiver() {
                     container.userPreferences.updateAutoBackupLastTimestamp(System.currentTimeMillis())
                 }
                 container.autoBackupScheduler.scheduleWeeklyBackup(ZoneId.systemDefault())
-            } catch (t: Throwable) {
-                t.printStackTrace()
-            } finally {
-                pendingResult?.finish()
-            }
-        }
-    }
-
-    private fun handleLeetCodeSync(context: Context) {
-        val pendingResult = goAsync()
-        val app = context.applicationContext as? HabitApplication
-        if (app == null) {
-            pendingResult?.finish()
-            return
-        }
-        val container = app.container
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val zoneId = ZoneId.systemDefault()
-                val prefs = container.userPreferences.userPreferencesFlow.first()
-                if (!prefs.leetcodeSyncEnabled) {
-                    container.leetCodeSyncScheduler.cancel()
-                    return@launch
-                }
-                when (val outcome = container.leetCodeSyncCoordinator.syncToday(force = false, zoneId = zoneId)) {
-                    is com.habit1.app.domain.leetcode.LeetCodeSyncOutcome.Pending -> {
-                        container.notificationHelper.showLeetCodePotdNotification(outcome.title, outcome.difficulty)
-                    }
-                    else -> Unit
-                }
-                container.leetCodeSyncScheduler.scheduleDaily9Pm(zoneId)
             } catch (t: Throwable) {
                 t.printStackTrace()
             } finally {

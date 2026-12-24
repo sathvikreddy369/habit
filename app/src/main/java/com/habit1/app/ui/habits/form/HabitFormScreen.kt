@@ -207,7 +207,7 @@ fun HabitFormScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         val targetSummary = when (uiState.measurementKind) {
-                            com.habit1.app.domain.validation.MeasurementKind.BOOLEAN -> "Done / Not Done"
+                            com.habit1.app.domain.validation.MeasurementKind.BOOLEAN -> "Yes / No"
                             else -> {
                                 val t = uiState.targetInput.ifBlank { "1" }
                                 val u = uiState.unitInput.trim()
@@ -453,9 +453,9 @@ fun HabitFormScreen(
             ) {
                 MeasurementKind.entries.forEach { kind ->
                     val label = when (kind) {
-                        MeasurementKind.BOOLEAN -> "Done / Not Done"
+                        MeasurementKind.BOOLEAN -> "Yes / No"
                         MeasurementKind.COUNT -> "Count"
-                        MeasurementKind.DURATION -> "Duration"
+                        MeasurementKind.DURATION -> "Time"
                         MeasurementKind.QUANTITY -> "Quantity"
                     }
                     FilterChip(
@@ -558,7 +558,7 @@ fun HabitFormScreen(
                         OutlinedTextField(
                             value = uiState.targetInput,
                             onValueChange = { viewModel.onEvent(HabitFormUiEvent.UpdateTarget(it)) },
-                            label = { Text("Target duration (minutes)") },
+                            label = { Text("Daily target (minutes)") },
                             placeholder = { Text("e.g. 30") },
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
@@ -570,6 +570,11 @@ fun HabitFormScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Track a session with the timer or enter minutes manually.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         // Quick example chips for Duration
                         Row(
                             modifier = Modifier

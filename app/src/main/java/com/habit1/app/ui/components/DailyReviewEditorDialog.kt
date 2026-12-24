@@ -92,30 +92,14 @@ fun DailyReviewEditorDialog(
             }
         },
         confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isEditMode && onDelete != null) {
-                    TextButton(
-                        onClick = onDelete,
-                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Text("Delete")
-                    }
-                }
-                TextButton(
-                    onClick = {
-                        onSave(notes.trim().ifEmpty { null }, selectedMood?.trim()?.ifEmpty { null })
-                    }
-                ) {
-                    Text("Save")
-                }
-            }
+            TextButton(onClick = {
+                onSave(notes.trim().ifEmpty { null }, selectedMood?.trim()?.ifEmpty { null })
+            }) { Text("Save") }
         },
         dismissButton = {
+            if (isEditMode && onDelete != null) {
+                DeleteAction("reflection", "This removes the notes and mood for this day.", showLabel = true, onDelete = onDelete)
+            }
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }

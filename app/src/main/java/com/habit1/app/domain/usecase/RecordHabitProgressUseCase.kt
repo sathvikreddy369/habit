@@ -127,6 +127,21 @@ class RecordHabitProgressUseCase(
         return Result.success(Unit)
     }
 
+    suspend fun addDuration(
+        habitId: String,
+        targetDate: LocalDate,
+        minutes: Double
+    ): Result<HabitRecordEntity> {
+        require(minutes.isFinite() && minutes > 0)
+        return updateRecord(habitId, targetDate, ZoneId.systemDefault(), enforceSchedule = false) { habit, existing, target ->
+            require(habit.measurement is MeasurementType.Duration)
+            val total = (existing?.actualValue ?: 0.0) + minutes
+            val completed = total >= target
+            val status = if (completed) HabitRecordStatus.DONE else HabitRecordStatus.PARTIAL
+            Triple(total, completed, status.name)
+        }
+    }
+
     /**
      * Sets an explicit numeric actual value for [targetDate].
      */

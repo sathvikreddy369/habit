@@ -91,6 +91,8 @@ data class TodayUiState(
     val goals: List<TodayGoalItem> = emptyList(),
     val completedHabitsCount: Int = 0,
     val totalScheduledHabitsCount: Int = 0,
+    val missedHabitsCount: Int = 0,
+    val skippedHabitsCount: Int = 0,
     val completedGoalsCount: Int = 0,
     val totalGoalsCount: Int = 0,
     val habitProgress: Float = 0.0f,
@@ -111,7 +113,6 @@ data class TodayUiState(
     val isActionSheetOpen: Boolean = false,
     val numericDialogHabit: TodayHabitItem? = null,
     val notesDialogHabit: TodayHabitItem? = null,
-    val focusTimerHabit: TodayHabitItem? = null,
     val precisionDotMatrix: Boolean = true,
     val weeklyCompletionRatios: Map<LocalDate, Float> = emptyMap(),
     val leetcodeSyncEnabled: Boolean = false,
@@ -123,6 +124,10 @@ data class TodayUiState(
     val collapsedCategoryIds: Set<String> = emptySet(),
     val groupedHabits: List<TodayCategoryGroup> = emptyList()
 ) {
+    val remainingHabitsCount: Int
+        get() = (totalScheduledHabitsCount - completedHabitsCount - missedHabitsCount - skippedHabitsCount)
+            .coerceAtLeast(0)
+
     val isViewingPastDate: Boolean
         get() = currentDate.isBefore(todayDate)
 

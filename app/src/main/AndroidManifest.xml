@@ -3,7 +3,9 @@
 
     <!-- Opt-in network permission used strictly for scheduled LeetCode POTD checks -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.health.READ_STEPS" />
@@ -59,6 +61,15 @@
             </intent-filter>
         </activity-alias>
 
+        <service
+            android:name=".platform.network.LeetCodeSyncService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="true" />
+
+        <receiver
+            android:name=".platform.receiver.FocusAlertReceiver"
+            android:exported="false" />
+
         <!-- AlarmReceiver: strictly internal, invoked only by AlarmManager explicit pending intents -->
         <receiver
             android:name=".platform.receiver.AlarmReceiver"
@@ -79,6 +90,18 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".platform.widget.EventsWidgetProvider"
+            android:label="Habit1 Events"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_events_info" />
         </receiver>
 
         <!-- Interactive Today Habit Widget -->

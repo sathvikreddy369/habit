@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,6 +91,8 @@ import com.habit1.app.ui.components.TodayHeader
 fun TodayScreen(
     viewModel: TodayViewModel,
     modifier: Modifier = Modifier,
+    runningTimer: @Composable () -> Unit = {},
+    onOpenTimer: (TodayHabitItem, java.time.LocalDate) -> Unit = { _, _ -> },
     onCreateHabit: () -> Unit = {},
     onOpenCustomReminders: () -> Unit = {},
     onOpenRevisions: () -> Unit = {},
@@ -187,6 +191,7 @@ fun TodayScreen(
                 .padding(innerPadding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
         ) {
+            item(key = "running_timer") { runningTimer() }
             // 1. Unified Daily Overview Dashboard (Integrated Stepper + Radial Donut + Remaining count)
             item(key = "header") {
                 TodayHeader(
@@ -199,6 +204,9 @@ fun TodayScreen(
                     onReturnToToday = { viewModel.onEvent(TodayUiEvent.ReturnToToday) },
                     completedHabitsCount = uiState.completedHabitsCount,
                     totalScheduledHabitsCount = uiState.totalScheduledHabitsCount,
+                    remainingHabitsCount = uiState.remainingHabitsCount,
+                    missedHabitsCount = uiState.missedHabitsCount,
+                    skippedHabitsCount = uiState.skippedHabitsCount,
                     habitProgress = uiState.habitProgress,
                     completedGoalsCount = uiState.completedGoalsCount,
                     totalGoalsCount = uiState.totalGoalsCount,
@@ -295,16 +303,15 @@ fun TodayScreen(
             }
 
             // 1. Daily Goals Section (Prioritized at top)
-            item(key = "goals_header") {
-                Spacer(modifier = Modifier.height(6.dp))
-                SectionHeader(
-                    title = "Daily Goals",
-                    countText = "${uiState.completedGoalsCount}/${uiState.totalGoalsCount}",
-                    onAddAction = { viewModel.onEvent(TodayUiEvent.OpenAddGoalDialog) }
-                )
-            }
-
             if (uiState.goals.isNotEmpty()) {
+                item(key = "goals_header") {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SectionHeader(
+                        title = "Daily Goals",
+                        countText = "${uiState.completedGoalsCount}/${uiState.totalGoalsCount}",
+                        onAddAction = { viewModel.onEvent(TodayUiEvent.OpenAddGoalDialog) }
+                    )
+                }
                 items(
                     items = uiState.goals,
                     key = { "goal_${it.id}" }
@@ -336,40 +343,14 @@ fun TodayScreen(
                 }
             } else if (!uiState.isLoading) {
                 item(key = "goals_empty_state") {
-                    androidx.compose.material3.Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    TextButton(
+                        onClick = { viewModel.onEvent(TodayUiEvent.OpenAddGoalDialog) },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "No goals planned for this day",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            TextButton(
-                                onClick = { viewModel.onEvent(TodayUiEvent.OpenAddGoalDialog) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                            ) {
-                                Text(
-                                    text = "Add Goal",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add goal", style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
@@ -403,12 +384,11 @@ fun TodayScreen(
                                 onIncrement = { viewModel.onEvent(TodayUiEvent.IncrementHabit(habitItem.id)) },
                                 onDecrement = { viewModel.onEvent(TodayUiEvent.DecrementHabit(habitItem.id)) },
                                 onSetValue = { value -> viewModel.onEvent(TodayUiEvent.SetHabitValue(habitItem.id, value)) },
+                                onOpenFocusTimer = { onOpenTimer(habitItem, uiState.currentDate) },
                                 onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habitItem.id)) },
-                                onMarkSkipped = { viewModel.onEvent(TodayUiEvent.MarkSkipped(habitItem.id)) },
                                 onCompleteToTarget = { viewModel.onEvent(TodayUiEvent.CompleteToTarget(habitItem.id)) },
                                 onClick = { onInspectHabit(habitItem.id) },
                                 onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
-                                onOpenFocusTimer = { viewModel.onEvent(TodayUiEvent.OpenFocusTimer(habitItem)) },
                                 modifier = Modifier.padding(vertical = 4.dp)
                             )
                         }
@@ -429,6 +409,7 @@ fun TodayScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
                                     .padding(vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -440,8 +421,8 @@ fun TodayScreen(
                                         onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habitItem.id)) },
                                         onClick = { onInspectHabit(habitItem.id) },
                                         onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
-                                        potdSubtitle = if (isLc && uiState.leetcodeSyncEnabled) uiState.leetcodePotdLabel ?: "Auto-check 9:00 PM" else null,
-                                        modifier = Modifier.weight(1f)
+                                        potdSubtitle = if (isLc && uiState.leetcodeSyncEnabled) uiState.leetcodePotdLabel ?: "Daily refresh · 5:45 AM" else null,
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
                                     )
                                 }
                             }
@@ -453,12 +434,11 @@ fun TodayScreen(
                                 onIncrement = { viewModel.onEvent(TodayUiEvent.IncrementHabit(habitItem.id)) },
                                 onDecrement = { viewModel.onEvent(TodayUiEvent.DecrementHabit(habitItem.id)) },
                                 onSetValue = { value -> viewModel.onEvent(TodayUiEvent.SetHabitValue(habitItem.id, value)) },
+                                onOpenFocusTimer = { onOpenTimer(habitItem, uiState.currentDate) },
                                 onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habitItem.id)) },
-                                onMarkSkipped = { viewModel.onEvent(TodayUiEvent.MarkSkipped(habitItem.id)) },
                                 onCompleteToTarget = { viewModel.onEvent(TodayUiEvent.CompleteToTarget(habitItem.id)) },
                                 onClick = { onInspectHabit(habitItem.id) },
                                 onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
-                                onOpenFocusTimer = { viewModel.onEvent(TodayUiEvent.OpenFocusTimer(habitItem)) },
                                 modifier = Modifier.padding(vertical = 4.dp)
                             )
                         }
@@ -474,12 +454,12 @@ fun TodayScreen(
                             onIncrement = { viewModel.onEvent(TodayUiEvent.IncrementHabit(habitItem.id)) },
                             onDecrement = { viewModel.onEvent(TodayUiEvent.DecrementHabit(habitItem.id)) },
                             onSetValue = { value -> viewModel.onEvent(TodayUiEvent.SetHabitValue(habitItem.id, value)) },
+                            onOpenFocusTimer = { onOpenTimer(habitItem, uiState.currentDate) },
                             onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habitItem.id)) },
-                            onMarkSkipped = { viewModel.onEvent(TodayUiEvent.MarkSkipped(habitItem.id)) },
                             onCompleteToTarget = { viewModel.onEvent(TodayUiEvent.CompleteToTarget(habitItem.id)) },
                             onClick = { onInspectHabit(habitItem.id) },
                             onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
-                            potdSubtitle = if ((habitItem.name.contains("leetcode", ignoreCase = true) || habitItem.name.contains("potd", ignoreCase = true)) && uiState.leetcodeSyncEnabled) uiState.leetcodePotdLabel ?: "Auto-check 9:00 PM" else null,
+                            potdSubtitle = if ((habitItem.name.contains("leetcode", ignoreCase = true) || habitItem.name.contains("potd", ignoreCase = true)) && uiState.leetcodeSyncEnabled) uiState.leetcodePotdLabel ?: "Daily refresh · 5:45 AM" else null,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }
@@ -496,12 +476,11 @@ fun TodayScreen(
                         onIncrement = { viewModel.onEvent(TodayUiEvent.IncrementHabit(habitItem.id)) },
                         onDecrement = { viewModel.onEvent(TodayUiEvent.DecrementHabit(habitItem.id)) },
                         onSetValue = { value -> viewModel.onEvent(TodayUiEvent.SetHabitValue(habitItem.id, value)) },
+                        onOpenFocusTimer = { onOpenTimer(habitItem, uiState.currentDate) },
                         onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habitItem.id)) },
-                        onMarkSkipped = { viewModel.onEvent(TodayUiEvent.MarkSkipped(habitItem.id)) },
                         onCompleteToTarget = { viewModel.onEvent(TodayUiEvent.CompleteToTarget(habitItem.id)) },
                         onClick = { onInspectHabit(habitItem.id) },
                         onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
-                        onOpenFocusTimer = { viewModel.onEvent(TodayUiEvent.OpenFocusTimer(habitItem)) },
                         modifier = Modifier.padding(vertical = 4.dp)
                     )
                 }
@@ -566,8 +545,8 @@ fun TodayScreen(
                         onIncrement = { viewModel.onEvent(TodayUiEvent.IncrementHabit(habitItem.id)) },
                         onDecrement = { viewModel.onEvent(TodayUiEvent.DecrementHabit(habitItem.id)) },
                         onSetValue = { value -> viewModel.onEvent(TodayUiEvent.SetHabitValue(habitItem.id, value)) },
+                        onOpenFocusTimer = { onOpenTimer(habitItem, uiState.currentDate) },
                         onMarkMissed = { viewModel.onEvent(TodayUiEvent.MarkMissed(habitItem.id)) },
-                        onMarkSkipped = { viewModel.onEvent(TodayUiEvent.MarkSkipped(habitItem.id)) },
                         onCompleteToTarget = { viewModel.onEvent(TodayUiEvent.CompleteToTarget(habitItem.id)) },
                         onClick = { onInspectHabit(habitItem.id) },
                         onOpenActionSheet = { viewModel.onEvent(TodayUiEvent.OpenHabitActionSheet(habitItem)) },
@@ -769,21 +748,7 @@ fun TodayScreen(
         )
     }
 
-    // Focus Timer Dialog for DURATION habits
-    uiState.focusTimerHabit?.let { habit ->
-        val habitColor = com.habit1.app.ui.theme.HabitColors.parseColor(habit.colorHex)
-        com.habit1.app.ui.components.FocusTimerDialog(
-            habitName = habit.name,
-            targetMinutes = habit.targetValue.toInt().coerceAtLeast(1),
-            currentMinutes = habit.actualValue,
-            accentColor = habitColor,
-            onLogMinutes = { totalMinutes ->
-                viewModel.onEvent(TodayUiEvent.SetHabitValue(habit.id, totalMinutes))
-                viewModel.onEvent(TodayUiEvent.DismissFocusTimer)
-            },
-            onDismiss = { viewModel.onEvent(TodayUiEvent.DismissFocusTimer) }
-        )
-    }
+
 
     // Direct Numeric Entry Dialog
     uiState.numericDialogHabit?.let { habit ->

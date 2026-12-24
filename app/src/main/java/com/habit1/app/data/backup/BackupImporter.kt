@@ -83,6 +83,8 @@ class BackupImporter(
                 database.habitRecordDao().deleteAllRecords()
                 database.habitDao().deleteAllHabits()
                 database.dailyReviewDao().deleteAllReviews()
+                database.calendarEventDao().deleteAll()
+                payload.events.forEach { database.calendarEventDao().save(it) }
 
                 // Parent-to-child insertion
                 if (payload.habits.isNotEmpty()) {
@@ -171,6 +173,14 @@ class BackupImporter(
                     database.dailyGoalDao().insertSubtask(backupSubtask.toEntity())
                 }
                 // If subtask exists, preserve current DB state (current wins)
+            }
+
+            val existingEvents = database.calendarEventDao().getAll().associateBy { it.id }
+            for (event in payload.events) {
+                val current = existingEvents[event.id]
+                if (current == null || event.updatedAt > current.updatedAt) {
+                    database.calendarEventDao().save(event)
+                }
             }
 
             // 4. Merge Daily Reviews

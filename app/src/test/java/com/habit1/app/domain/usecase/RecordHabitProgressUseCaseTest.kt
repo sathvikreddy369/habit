@@ -169,6 +169,24 @@ class RecordHabitProgressUseCaseTest {
     }
 
     @Test
+    fun durationSessionsAccumulateOnSelectedDayOnly() = runBlocking {
+        val now = System.currentTimeMillis()
+        habitRepo.createHabit(HabitEntity(
+            id = "study", name = "Study", measurementType = "DURATION",
+            targetValue = 30.0, unit = "mins", scheduleType = "DAILY",
+            scheduleConfig = "{}", displayOrder = 0, createdAt = now, updatedAt = now
+        ))
+        val previousDay = testDate.minusDays(1)
+        useCase.setActualValue("study", previousDay, 10.0).getOrThrow()
+        val partial = useCase.addDuration("study", previousDay, 15.0).getOrThrow()
+        assertEquals(25.0, partial.actualValue, 0.001)
+        assertFalse(partial.isCompleted)
+        val completed = useCase.addDuration("study", previousDay, 5.0).getOrThrow()
+        assertTrue(completed.isCompleted)
+        assertNull(recordRepo.getRecord("study", testDateStr))
+    }
+
+    @Test
     fun testQuantitativeDonePromotesPartialToTarget() = runBlocking {
         val habit = HabitEntity(
             id = "h_water",

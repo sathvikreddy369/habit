@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Straighten
@@ -37,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,8 +76,7 @@ fun HabitCard(
     onIncrement: () -> Unit,
     onDecrement: () -> Unit,
     onSetValue: ((Double) -> Unit)? = null,
-    onMarkMissed: (() -> Unit)? = null,
-    onMarkSkipped: (() -> Unit)? = null,
+    onMarkMissed: () -> Unit,
     onCompleteToTarget: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onOpenActionSheet: (() -> Unit)? = null,
@@ -291,7 +290,7 @@ fun HabitCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -308,14 +307,14 @@ fun HabitCard(
                     }
                 }
 
-                // If Boolean habit: Place direct Check and Missed/X actions right here!
+                // Boolean habits have inline completion and missed actions.
                 if (habitItem.measurementType is MeasurementType.BooleanChoice) {
                     Spacer(modifier = Modifier.width(6.dp))
                     BooleanActionGroup(
                         habitItem = habitItem,
                         accentColor = habitColor,
                         onToggle = onToggle,
-                        onMarkMissed = onMarkMissed ?: onMarkSkipped
+                        onMarkMissed = onMarkMissed
                     )
                 }
 
@@ -414,14 +413,14 @@ fun HabitCard(
                                 shape = RoundedCornerShape(12.dp),
                                 color = habitColor.copy(alpha = 0.14f),
                                 border = BorderStroke(1.dp, habitColor.copy(alpha = 0.4f)),
-                                modifier = Modifier.height(38.dp)
+                                modifier = Modifier.height(48.dp)
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier.padding(horizontal = 10.dp)
                                 ) {
                                     Text(
-                                        text = "▶ Focus",
+                                        text = "Timer",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = habitColor
@@ -622,72 +621,22 @@ private fun HabitIconBadge(
     }
 }
 
-/**
- * Dual action buttons for Boolean habits:
- * - Visible Check/Done action.
- * - Visible adjacent X action for Missed (not skipped; skipped is in options).
- * Either action is active, never both.
- * Both buttons enforce minimum 48dp touch targets and clear TalkBack semantics.
- */
 @Composable
 private fun BooleanActionGroup(
     habitItem: TodayHabitItem,
     accentColor: Color,
     onToggle: () -> Unit,
-    onMarkMissed: (() -> Unit)?,
+    onMarkMissed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isDone = habitItem.isCompleted
-    val isMissed = habitItem.status == HabitRecordStatus.MISSED
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
     ) {
-        // Missed / Wrong Mark Action Button (X)
-        if (onMarkMissed != null) {
-            val missedBgColor = if (isMissed) {
-                Color(0xFFE53935)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-            }
-            val missedBorderColor = if (isMissed) {
-                Color(0xFFE53935)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-            val missedIconColor = if (isMissed) {
-                Color.White
-            } else {
-                MaterialTheme.colorScheme.outline
-            }
-
-            Surface(
-                onClick = onMarkMissed,
-                shape = CircleShape,
-                color = missedBgColor,
-                border = BorderStroke(if (isMissed) 0.dp else 1.dp, missedBorderColor),
-                modifier = Modifier
-                    .size(42.dp)
-                    .semantics {
-                        contentDescription = if (isMissed) {
-                            "Unmark missed ${habitItem.name}"
-                        } else {
-                            "Mark ${habitItem.name} missed"
-                        }
-                    }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = null,
-                        tint = missedIconColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        }
+        MissedButton(habitItem, onMarkMissed)
 
         // Done Action Button (Check)
         val doneBgColor = if (isDone) {
@@ -733,9 +682,31 @@ private fun BooleanActionGroup(
     }
 }
 
+@Composable
+private fun MissedButton(habitItem: TodayHabitItem, onMarkMissed: () -> Unit) {
+    val missed = habitItem.status == HabitRecordStatus.MISSED
+    val error = MaterialTheme.colorScheme.error
+    Surface(
+        onClick = onMarkMissed,
+        shape = CircleShape,
+        color = if (missed) error else Color.Transparent,
+        border = BorderStroke(1.dp, if (missed) error else MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.size(48.dp).semantics {
+            contentDescription = if (missed) "Undo missed for ${habitItem.name}" else "Mark ${habitItem.name} missed"
+        }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Default.Close, null,
+                tint = if (missed) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
 /**
  * Compact 2-column Expressive Bento tile for Boolean habits on the Today screen.
- * Preserves mutually exclusive Done/Missed actions, inline status, and >=48dp touch targets.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -830,7 +801,7 @@ fun BooleanBentoTile(
                 }
             }
 
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = habitItem.name,
                     style = MaterialTheme.typography.titleSmall,
@@ -863,7 +834,7 @@ fun BooleanBentoTile(
                         text = potdSubtitle,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -874,28 +845,7 @@ fun BooleanBentoTile(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Missed (X)
-                Surface(
-                    onClick = onMarkMissed,
-                    shape = CircleShape,
-                    color = if (isMissed) MaterialTheme.colorScheme.error else Color.Transparent,
-                    border = BorderStroke(
-                        if (isMissed) 0.dp else 1.2.dp,
-                        if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
-                    ),
-                    modifier = Modifier
-                        .size(48.dp)
-                        .semantics { contentDescription = "Mark ${habitItem.name} missed" }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = null,
-                            tint = if (isMissed) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                MissedButton(habitItem, onMarkMissed)
 
                 // Done (Check)
                 Surface(

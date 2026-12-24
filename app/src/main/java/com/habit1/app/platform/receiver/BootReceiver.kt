@@ -50,11 +50,12 @@ class BootReceiver : BroadcastReceiver() {
                             app.container.autoBackupScheduler.scheduleWeeklyBackup(zoneId)
                         }
                         if (prefs.leetcodeSyncEnabled) {
-                            app.container.leetCodeSyncScheduler.scheduleDaily9Pm(zoneId)
+                            app.container.leetCodeSyncScheduler.schedule(prefs.leetcodeLastCheckEpochMillis)
                         }
                         app.container.database.customReminderDao().getEnabledList().forEach { reminder ->
                             app.container.customReminderScheduler.schedule(reminder, zoneId)
                         }
+                        com.habit1.app.platform.widget.EventsWidgetProvider.refresh(context)
                         com.habit1.app.platform.widget.WidgetUpdater.refreshAllWidgets(context)
                     } catch (t: Throwable) {
                         t.printStackTrace()

@@ -171,6 +171,18 @@ class TodayViewModelTest {
             assertFalse(undoneState.habits[0].isCompleted)
             assertEquals(0, undoneState.completedHabitsCount)
             assertEquals(0.0f, undoneState.overallProgress, 0.001f)
+            assertEquals(1, undoneState.remainingHabitsCount)
+
+            viewModel.onEvent(TodayUiEvent.MarkMissed("h_bool"))
+            val missed = awaitItem()
+            assertEquals(1, missed.missedHabitsCount)
+            assertEquals(0, missed.remainingHabitsCount)
+
+            viewModel.onEvent(TodayUiEvent.MarkSkipped("h_bool"))
+            val skipped = awaitItem()
+            assertEquals(0, skipped.missedHabitsCount)
+            assertEquals(1, skipped.skippedHabitsCount)
+            assertEquals(0, skipped.remainingHabitsCount)
         }
     }
 

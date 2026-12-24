@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import com.habit1.app.ui.components.DeleteAction
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -194,19 +194,11 @@ fun CustomRemindersScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            IconButton(
-                                onClick = {
-                                    scope.launch(Dispatchers.IO) {
-                                        scheduler.cancel(reminder.id)
-                                        dao.deleteById(reminder.id)
-                                    }
+                            DeleteAction("reminder", reminder.title) {
+                                scope.launch(Dispatchers.IO) {
+                                    scheduler.cancel(reminder.id)
+                                    dao.deleteById(reminder.id)
                                 }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete reminder",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                             Switch(
                                 checked = reminder.isEnabled,

@@ -78,6 +78,7 @@ import java.util.Locale
 @Composable
 fun HistoryScreen(
     viewModel: HistoryViewModel,
+    onSwitch: () -> Unit,
     onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onInspectHabit: (habitId: String) -> Unit = {},
@@ -106,7 +107,7 @@ fun HistoryScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                title = { com.habit1.app.ui.components.ReportSelector(true, onSwitch) },
                 navigationIcon = {
                     if (onNavigateBack != null) {
                         IconButton(onClick = onNavigateBack) {

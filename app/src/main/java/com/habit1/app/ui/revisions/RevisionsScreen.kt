@@ -21,7 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
+import com.habit1.app.ui.components.DeleteAction
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material3.AlertDialog
@@ -364,13 +364,7 @@ private fun RevisionRowCard(
                     )
                 }
             }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            DeleteAction("revision", item.title, onDelete = onDelete)
         }
     }
 }

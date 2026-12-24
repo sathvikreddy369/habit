@@ -117,6 +117,17 @@ object BackupValidator {
         }
 
         val payload = envelope.payload
+        val eventIds = mutableSetOf<String>()
+        for (event in payload.events) {
+            val date = runCatching { java.time.LocalDate.parse(event.date) }.getOrNull()
+            if (event.id.isBlank() || !eventIds.add(event.id) || event.title.isBlank() ||
+                event.title.length > 120 || date == null || date.toString() != event.date
+            ) {
+                return BackupValidationResult.Invalid(
+                    BackupValidationError.InvalidDomainInvariant("Event", event.id, "Invalid event")
+                )
+            }
+        }
 
         // 2. Resource Limits
         if (payload.habits.size > MAX_HABITS) {

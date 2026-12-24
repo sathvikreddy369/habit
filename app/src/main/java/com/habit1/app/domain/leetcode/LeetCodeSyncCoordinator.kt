@@ -51,6 +51,7 @@ class LeetCodeSyncCoordinator(
 
     suspend fun syncToday(
         force: Boolean = false,
+        refreshProblem: Boolean = false,
         zoneId: ZoneId = ZoneId.systemDefault(),
         nowEpochMillis: Long = System.currentTimeMillis()
     ): LeetCodeSyncOutcome {
@@ -63,7 +64,7 @@ class LeetCodeSyncCoordinator(
         val todayStr = DateTimeUtils.formatDate(today)
         val lcHabit = findLeetCodeHabit()
 
-        if (!force && lcHabit != null) {
+        if (!force && !refreshProblem && lcHabit != null) {
             val existing = habitRecordRepository.getRecord(lcHabit.id, todayStr)
             if (existing?.isCompleted == true || existing?.status == HabitRecordStatus.DONE.name) {
                 appendAuditLog(
@@ -101,6 +102,9 @@ class LeetCodeSyncCoordinator(
                 var autoMarked = false
                 if (solved && prefs.leetcodeAutoComplete && lcHabit != null) {
                     val existing = habitRecordRepository.getRecord(lcHabit.id, todayStr)
+                    if (existing?.isCompleted == true) {
+                        return@fold LeetCodeSyncOutcome.Solved(check.potd.title, check.potd.difficulty, false)
+                    }
                     val target = existing?.targetValue ?: lcHabit.targetValue
                     val actual = if (lcHabit.measurementType == "BOOLEAN") 1.0 else maxOf(target, existing?.actualValue ?: target)
                     habitRecordRepository.recordProgress(

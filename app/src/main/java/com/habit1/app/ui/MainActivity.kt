@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import com.habit1.app.HabitApplication
@@ -58,12 +59,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.foundation.layout.Column
 import com.habit1.app.ui.analytics.GlobalAnalyticsScreen
 import com.habit1.app.ui.analytics.GlobalAnalyticsViewModel
 
 class MainActivity : FragmentActivity() {
 
     private val pendingDestination = mutableStateOf<Screen?>(null)
+
+    private val timers: FocusViewModel by viewModels()
 
     private val todayViewModel: TodayViewModel by viewModels {
         val app = application as HabitApplication
@@ -88,8 +95,13 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        timers.refreshTimer()
         val app = application as? HabitApplication ?: return
         lifecycleScope.launch {
+            val prefs = app.container.userPreferences.userPreferencesFlow.first()
+            if (prefs.leetcodeSyncEnabled) {
+                app.container.leetCodeSyncScheduler.ensureScheduled(prefs.leetcodeLastCheckEpochMillis)
+            }
             app.container.reminderCoordinator.reconcileAllReminders()
         }
     }
@@ -184,7 +196,7 @@ class MainActivity : FragmentActivity() {
                     val isRootDestination = currentScreen is Screen.Today ||
                             currentScreen is Screen.HabitList ||
                             currentScreen is Screen.History ||
-                            currentScreen is Screen.Analytics
+                            currentScreen is Screen.Analytics || currentScreen is Screen.Events || currentScreen is Screen.Focus
 
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
@@ -195,7 +207,7 @@ class MainActivity : FragmentActivity() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .navigationBarsPadding()
-                                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                                        .padding(horizontal = 4.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Surface(
@@ -212,21 +224,23 @@ class MainActivity : FragmentActivity() {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                .padding(horizontal = 4.dp, vertical = 6.dp),
                                             horizontalArrangement = Arrangement.SpaceEvenly,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             val navItems = listOf(
                                                 Triple("Today", Icons.Default.CheckCircle, currentScreen is Screen.Today),
                                                 Triple("Habits", Icons.AutoMirrored.Filled.List, currentScreen is Screen.HabitList),
-                                                Triple("History", Icons.Default.DateRange, currentScreen is Screen.History),
-                                                Triple("Analytics", Icons.Default.Assessment, currentScreen is Screen.Analytics)
+                                                Triple("Focus", Icons.Default.Timer, currentScreen is Screen.Focus),
+                                                Triple("Events", Icons.Default.Event, currentScreen is Screen.Events),
+                                                Triple("Analytics", Icons.Default.Assessment, currentScreen is Screen.Analytics || currentScreen is Screen.History)
                                             )
                                             navItems.forEach { (label, icon, selected) ->
                                                 val targetScreen = when (label) {
                                                     "Today" -> Screen.Today
                                                     "Habits" -> Screen.HabitList
-                                                    "History" -> Screen.History
+                                                    "Focus" -> Screen.Focus
+                                                    "Events" -> Screen.Events
                                                     else -> Screen.Analytics
                                                 }
                                                 Surface(
@@ -237,6 +251,7 @@ class MainActivity : FragmentActivity() {
                                                         androidx.compose.ui.graphics.Color.Transparent
                                                     },
                                                     modifier = Modifier
+                                                        .weight(1f)
                                                         .clip(RoundedCornerShape(24.dp))
                                                         .clickable {
                                                             if (currentScreen != targetScreen) {
@@ -248,12 +263,9 @@ class MainActivity : FragmentActivity() {
                                                             }
                                                         }
                                                 ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(
-                                                            horizontal = if (selected) 14.dp else 12.dp,
-                                                            vertical = 10.dp
-                                                        ),
-                                                        verticalAlignment = Alignment.CenterVertically
+                                                    Column(
+                                                        modifier = Modifier.padding(vertical = 7.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally
                                                     ) {
                                                         Icon(
                                                             imageVector = icon,
@@ -265,15 +277,14 @@ class MainActivity : FragmentActivity() {
                                                             },
                                                             modifier = Modifier.size(20.dp)
                                                         )
-                                                        if (selected) {
-                                                            Spacer(modifier = Modifier.width(6.dp))
-                                                            Text(
-                                                                text = label,
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                                                            )
-                                                        }
+                                                        Text(
+                                                            text = label,
+                                                            fontSize = 11.sp,
+                                                            maxLines = 1,
+                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
                                                     }
                                                 }
                                             }
@@ -289,9 +300,18 @@ class MainActivity : FragmentActivity() {
                                 .padding(bottom = scaffoldPadding.calculateBottomPadding())
                         ) {
                             when (currentScreen) {
+                                is Screen.Events -> EventsScreen(app.container.database.calendarEventDao())
+                                is Screen.Focus -> FocusScreen(timers)
                                 is Screen.Today -> {
                                     TodayScreen(
                                         viewModel = todayViewModel,
+                                        runningTimer = {
+                                            RunningTimer(timers) { backstack.add(Screen.Focus) }
+                                        },
+                                        onOpenTimer = { habit, date ->
+                                            timers.openSession(habit, date)
+                                            backstack.add(Screen.Focus)
+                                        },
                                         onCreateHabit = {
                                             backstack.add(Screen.HabitForm(null))
                                         },
@@ -395,6 +415,7 @@ class MainActivity : FragmentActivity() {
                                     )
                                     GlobalAnalyticsScreen(
                                         viewModel = analyticsViewModel,
+                                        onSwitch = { backstack[backstack.lastIndex] = Screen.History },
                                         onInspectHabit = { habitId ->
                                             backstack.add(Screen.HabitHistory(habitId))
                                         },
@@ -417,6 +438,7 @@ class MainActivity : FragmentActivity() {
                                     com.habit1.app.ui.history.HistoryScreen(
                                         viewModel = historyViewModel,
                                         onNavigateBack = null,
+                                        onSwitch = { backstack[backstack.lastIndex] = Screen.Analytics },
                                         onInspectHabit = { habitId ->
                                             backstack.add(Screen.HabitHistory(habitId))
                                         },
@@ -517,6 +539,7 @@ class MainActivity : FragmentActivity() {
         fun parseDestination(intent: Intent?): Screen? {
             val uri = intent?.data ?: return null
             if (uri.scheme != "habit1") return null
+            if (uri.host == "events") return Screen.Events
             val segments = uri.pathSegments
             val habitId = when {
                 uri.host == "open_habit" -> segments.firstOrNull()

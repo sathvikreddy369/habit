@@ -100,6 +100,9 @@ fun HabitHistoryScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showRecords by androidx.compose.runtime.saveable.rememberSaveable(uiState.currentRange) {
+        mutableStateOf(false)
+    }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -229,6 +232,186 @@ fun HabitHistoryScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                if (analyticsSummary != null) {
+                    item(key = "calendar_section") {
+                        HabitHeatmap(
+                            summary = analyticsSummary,
+                            selectedPreset = uiState.selectedPreset,
+                            formattedRange = uiState.formattedRange,
+                            canNavigateNext = uiState.canNavigateNext,
+                            isCurrentRange = uiState.isCurrentRange,
+                            onSelectPreset = { viewModel.onEvent(HabitHistoryUiEvent.SelectPreset(it)) },
+                            onPreviousRange = { viewModel.onEvent(HabitHistoryUiEvent.PreviousRange) },
+                            onNextRange = { viewModel.onEvent(HabitHistoryUiEvent.NextRange) },
+                            onResetToToday = { viewModel.onEvent(HabitHistoryUiEvent.ResetToToday) },
+                            onDayClick = { viewModel.onEvent(HabitHistoryUiEvent.SelectDay(it)) },
+                            accentColor = habitColor
+                        )
+                    }
+                }
+
+                // Quantitative Performance (if applicable) - directly below Calendar Heatmap
+                if (habit.measurement !is MeasurementType.BooleanChoice && analyticsSummary != null) {
+                    item(key = "quantitative_performance") {
+                        QuantitativePerformanceCard(
+                            habit = habit,
+                            summary = analyticsSummary,
+                            selectedPreset = uiState.selectedPreset
+                        )
+                    }
+                }
+
+                // 4. Patterns Section (Streaks, Frequency, & Consistency Breakdown)
+                // 1. Overview Section (Primary Metrics: Completion Rate, Streaks, Totals)
+                item(key = "overview_section") {
+                    val scorePercent = analyticsSummary?.completionRate?.toInt()
+                        ?: summary?.streakResult?.completionRate?.toInt() ?: 0
+                    val totalCompletions = analyticsSummary?.completedDays ?: summary?.completedDaysCount ?: 0
+                    val currentStreak = analyticsSummary?.currentStreak ?: summary?.streakResult?.currentStreak ?: 0
+                    val longestStreak = analyticsSummary?.longestStreak ?: summary?.streakResult?.longestStreak ?: 0
+                    val scheduledDays = analyticsSummary?.scheduledDays ?: summary?.streakResult?.totalScheduledDays ?: 0
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Overview",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = habitColor
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HabitOverviewCard(
+                            scorePercent = scorePercent,
+                            currentStreak = currentStreak,
+                            longestStreak = longestStreak,
+                            weekCompleted = uiState.weekStat.completed,
+                            weekTotal = uiState.weekStat.total,
+                            monthCompleted = uiState.monthStat.completed,
+                            monthTotal = uiState.monthStat.total,
+                            yearCompleted = uiState.yearStat.completed,
+                            yearTotal = uiState.yearStat.total,
+                            totalCompletions = totalCompletions,
+                            scheduledDays = scheduledDays,
+                            accentColor = habitColor
+                        )
+                    }
+                }
+
+                // 2. Trend Section (Score Trend & Distribution)
+                if (analyticsSummary != null) {
+                    item(key = "score_trend_section") {
+                        CompletionTrendGraph(
+                            summary = analyticsSummary,
+                            selectedPreset = uiState.selectedPreset,
+                            onDayClick = { viewModel.onEvent(HabitHistoryUiEvent.SelectDay(it)) },
+                            accentColor = habitColor
+                        )
+                    }
+
+                    item(key = "history_barchart_section") {
+                        HabitHistoryBarChart(
+                            days = analyticsSummary.dailyBreakdown,
+                            accentColor = habitColor
+                        )
+                    }
+                }
+
+                item(key = "patterns_header") {
+                    Text(
+                        text = "Patterns & Consistency",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = habitColor
+                    )
+                }
+
+                // Best Streaks Timeline
+                if (analyticsSummary != null) {
+                    item(key = "best_streaks_section") {
+                        HabitStreaksCard(
+                            currentStreak = analyticsSummary.currentStreak,
+                            longestStreak = analyticsSummary.longestStreak,
+                            historyDays = analyticsSummary.dailyBreakdown,
+                            accentColor = habitColor
+                        )
+                    }
+                }
+
+                // Weekday Frequency (Decision 5.1.3)
+                if (analyticsSummary != null) {
+                    item(key = "frequency_section") {
+                        HabitFrequencyCard(
+                            historyDays = analyticsSummary.dailyBreakdown,
+                            weekdayAdherence = analyticsSummary.weekdayAdherence,
+                            accentColor = habitColor
+                        )
+                    }
+                }
+
+                // Period Comparison Card
+                if (analyticsSummary?.periodComparison != null && analyticsSummary.periodComparison.isSufficientData) {
+                    item(key = "habit_period_comparison") {
+                        PeriodComparisonCard(comparison = analyticsSummary.periodComparison)
+                    }
+                }
+
+                // Habit Observations & Insights
+                if (analyticsSummary?.insights?.isNotEmpty() == true) {
+                    item(key = "habit_insights_section") {
+                        AnalyticsInsightsSection(insights = analyticsSummary.insights)
+                    }
+                }
+
+                // Consistency Breakdown Details with Clear Hierarchy
+                item(key = "consistency_summary") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "Consistency Breakdown (${uiState.selectedPreset.label})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // Primary & Secondary user metrics
+                            if (analyticsSummary != null) {
+                                StatRow(label = "Completion Rate", value = "${analyticsSummary.completionRate.toInt()}%")
+                                StatRow(label = "Completed Days", value = "${analyticsSummary.completedDays}")
+                                StatRow(label = "Scheduled Days", value = "${analyticsSummary.scheduledDays}")
+
+                                Spacer(modifier = Modifier.height(8.dp))
+                                androidx.compose.material3.HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                // Tertiary technical/projection breakdown
+                                StatRow(label = "Recorded Incomplete", value = "${analyticsSummary.recordedIncompleteDays}", isTertiary = true)
+                                StatRow(label = "Projected Missed", value = "${analyticsSummary.missedDays}", isTertiary = true)
+                                StatRow(label = "Projected Rest", value = "${analyticsSummary.restDays}", isTertiary = true)
+                            } else if (summary != null) {
+                                StatRow(label = "Completion Rate", value = "${summary.streakResult.completionRate.toInt()}%")
+                                StatRow(label = "Completed Days", value = "${summary.completedDaysCount}")
+                                StatRow(label = "Scheduled Days", value = "${summary.streakResult.totalScheduledDays}")
+
+                                Spacer(modifier = Modifier.height(8.dp))
+                                androidx.compose.material3.HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                StatRow(label = "Recorded Incomplete", value = "${summary.recordedIncompleteDaysCount}", isTertiary = true)
+                                StatRow(label = "Projected Missed", value = "${summary.projectedMissedDaysCount}", isTertiary = true)
+                                StatRow(label = "Projected Rest", value = "${summary.projectedRestDaysCount}", isTertiary = true)
+                            }
+                        }
+                    }
+                }
+
                 // Habit Metadata Header (Question, Frequency, Reminder)
                 item(key = "habit_metadata_header") {
                     Column(
@@ -287,232 +470,27 @@ fun HabitHistoryScreen(
                     }
                 }
 
-                // 1. Overview Section (Primary Metrics: Completion Rate, Streaks, Totals)
-                item(key = "overview_section") {
-                    val scorePercent = analyticsSummary?.completionRate?.toInt()
-                        ?: summary?.streakResult?.completionRate?.toInt() ?: 0
-                    val totalCompletions = analyticsSummary?.completedDays ?: summary?.completedDaysCount ?: 0
-                    val currentStreak = analyticsSummary?.currentStreak ?: summary?.streakResult?.currentStreak ?: 0
-                    val longestStreak = analyticsSummary?.longestStreak ?: summary?.streakResult?.longestStreak ?: 0
-                    val scheduledDays = analyticsSummary?.scheduledDays ?: summary?.streakResult?.totalScheduledDays ?: 0
-
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                item(key = "records_header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "Overview",
+                            text = "Historical Activity Log (${uiState.records.size})",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = habitColor
+                            color = habitColor,
+                            modifier = Modifier.weight(1f)
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HabitOverviewCard(
-                            scorePercent = scorePercent,
-                            currentStreak = currentStreak,
-                            longestStreak = longestStreak,
-                            weekCompleted = uiState.weekStat.completed,
-                            weekTotal = uiState.weekStat.total,
-                            monthCompleted = uiState.monthStat.completed,
-                            monthTotal = uiState.monthStat.total,
-                            yearCompleted = uiState.yearStat.completed,
-                            yearTotal = uiState.yearStat.total,
-                            totalCompletions = totalCompletions,
-                            scheduledDays = scheduledDays,
-                            accentColor = habitColor
-                        )
-                    }
-                }
-
-                // Period Comparison Card
-                if (analyticsSummary?.periodComparison != null && analyticsSummary.periodComparison.isSufficientData) {
-                    item(key = "habit_period_comparison") {
-                        PeriodComparisonCard(comparison = analyticsSummary.periodComparison)
-                    }
-                }
-
-                // Habit Observations & Insights
-                if (analyticsSummary?.insights?.isNotEmpty() == true) {
-                    item(key = "habit_insights_section") {
-                        AnalyticsInsightsSection(insights = analyticsSummary.insights)
-                    }
-                }
-
-                // 2. Trend Section (Score Trend & Distribution)
-                if (analyticsSummary != null) {
-                    item(key = "score_trend_section") {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "Completion Trend",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = habitColor
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            CompletionTrendGraph(
-                                summary = analyticsSummary,
-                                selectedPreset = uiState.selectedPreset,
-                                onDayClick = { viewModel.onEvent(HabitHistoryUiEvent.SelectDay(it)) },
-                                accentColor = habitColor
-                            )
-                        }
-                    }
-
-                    item(key = "history_barchart_section") {
-                        HabitHistoryBarChart(
-                            days = analyticsSummary.dailyBreakdown,
-                            accentColor = habitColor
-                        )
-                    }
-                }
-
-                // 3. Calendar Section (Heatmap Matrix)
-                if (analyticsSummary != null) {
-                    item(key = "calendar_section") {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "Calendar (Activity Heatmap)",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = habitColor
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HabitHeatmap(
-                                summary = analyticsSummary,
-                                selectedPreset = uiState.selectedPreset,
-                                formattedRange = uiState.formattedRange,
-                                canNavigateNext = uiState.canNavigateNext,
-                                isCurrentRange = uiState.isCurrentRange,
-                                onSelectPreset = { viewModel.onEvent(HabitHistoryUiEvent.SelectPreset(it)) },
-                                onPreviousRange = { viewModel.onEvent(HabitHistoryUiEvent.PreviousRange) },
-                                onNextRange = { viewModel.onEvent(HabitHistoryUiEvent.NextRange) },
-                                onResetToToday = { viewModel.onEvent(HabitHistoryUiEvent.ResetToToday) },
-                                onDayClick = { viewModel.onEvent(HabitHistoryUiEvent.SelectDay(it)) },
-                                accentColor = habitColor
-                            )
-                        }
-                    }
-                }
-
-                // Quantitative Performance (if applicable) - directly below Calendar Heatmap
-                if (habit.measurement !is MeasurementType.BooleanChoice && analyticsSummary != null) {
-                    item(key = "quantitative_performance") {
-                        QuantitativePerformanceCard(
-                            habit = habit,
-                            summary = analyticsSummary,
-                            selectedPreset = uiState.selectedPreset
-                        )
-                    }
-                }
-
-                // 4. Patterns Section (Streaks, Frequency, & Consistency Breakdown)
-                item(key = "patterns_header") {
-                    Text(
-                        text = "Patterns & Consistency",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = habitColor
-                    )
-                }
-
-                // Best Streaks Timeline
-                if (analyticsSummary != null) {
-                    item(key = "best_streaks_section") {
-                        HabitStreaksCard(
-                            currentStreak = analyticsSummary.currentStreak,
-                            longestStreak = analyticsSummary.longestStreak,
-                            historyDays = analyticsSummary.dailyBreakdown,
-                            accentColor = habitColor
-                        )
-                    }
-                }
-
-                // Weekday Frequency (Decision 5.1.3)
-                if (analyticsSummary != null) {
-                    item(key = "frequency_section") {
-                        HabitFrequencyCard(
-                            historyDays = analyticsSummary.dailyBreakdown,
-                            weekdayAdherence = analyticsSummary.weekdayAdherence,
-                            accentColor = habitColor
-                        )
-                    }
-                }
-
-                // Consistency Breakdown Details with Clear Hierarchy
-                item(key = "consistency_summary") {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "Consistency Breakdown (${uiState.selectedPreset.label})",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // Primary & Secondary user metrics
-                            if (analyticsSummary != null) {
-                                StatRow(label = "Completion Rate", value = "${analyticsSummary.completionRate.toInt()}%")
-                                StatRow(label = "Completed Days", value = "${analyticsSummary.completedDays}")
-                                StatRow(label = "Scheduled Days", value = "${analyticsSummary.scheduledDays}")
-
-                                Spacer(modifier = Modifier.height(8.dp))
-                                androidx.compose.material3.HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                // Tertiary technical/projection breakdown
-                                StatRow(label = "Recorded Incomplete", value = "${analyticsSummary.recordedIncompleteDays}", isTertiary = true)
-                                StatRow(label = "Projected Missed", value = "${analyticsSummary.missedDays}", isTertiary = true)
-                                StatRow(label = "Projected Rest", value = "${analyticsSummary.restDays}", isTertiary = true)
-                            } else if (summary != null) {
-                                StatRow(label = "Completion Rate", value = "${summary.streakResult.completionRate.toInt()}%")
-                                StatRow(label = "Completed Days", value = "${summary.completedDaysCount}")
-                                StatRow(label = "Scheduled Days", value = "${summary.streakResult.totalScheduledDays}")
-
-                                Spacer(modifier = Modifier.height(8.dp))
-                                androidx.compose.material3.HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                StatRow(label = "Recorded Incomplete", value = "${summary.recordedIncompleteDaysCount}", isTertiary = true)
-                                StatRow(label = "Projected Missed", value = "${summary.projectedMissedDaysCount}", isTertiary = true)
-                                StatRow(label = "Projected Rest", value = "${summary.projectedRestDaysCount}", isTertiary = true)
+                        if (uiState.records.isNotEmpty()) {
+                            TextButton(onClick = { showRecords = !showRecords }) {
+                                Text(if (showRecords) "Show less" else "Show more")
                             }
                         }
                     }
                 }
 
-                // 5. Chronological Recorded History Header
-                item(key = "records_header") {
-                    Text(
-                        text = "Historical Activity Log (${uiState.records.size} in range)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = habitColor
-                    )
-                }
-
-                // 10. Historical Record Items
-                if (uiState.records.isEmpty()) {
-                    item(key = "empty_records") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Text(
-                                text = "No records logged in this date range.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp)
-                            )
-                        }
-                    }
-                } else {
+                if (showRecords) {
                     items(uiState.records, key = { "record_${it.id}" }) { record ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -553,7 +531,12 @@ fun HabitHistoryScreen(
                                     color = if (record.isCompleted) habitColor.copy(alpha = 0.2f) else MaterialTheme.colorScheme.errorContainer
                                 ) {
                                     Text(
-                                        text = if (record.isCompleted) "Completed" else "Incomplete",
+                                        text = when {
+                                            record.isCompleted -> "Completed"
+                                            record.status == "MISSED" -> "Missed"
+                                            record.status == "SKIPPED" -> "Skipped"
+                                            else -> "Incomplete"
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (record.isCompleted) habitColor else MaterialTheme.colorScheme.onErrorContainer,
                                         fontWeight = FontWeight.Bold,

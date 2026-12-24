@@ -33,7 +33,8 @@ object BackupChecksumCalculator {
             goals = payload.goals.sortedBy { it.id },
             subtasks = payload.subtasks.sortedWith(compareBy({ it.goalId }, { it.id })),
             reviews = payload.reviews.sortedBy { it.date },
-            aggregates = payload.aggregates.sortedBy { it.date }
+            aggregates = payload.aggregates.sortedBy { it.date },
+            events = payload.events.sortedBy { it.id }
         )
     }
 

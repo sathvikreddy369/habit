@@ -64,6 +64,9 @@ fun TodayHeader(
     onReturnToToday: () -> Unit,
     completedHabitsCount: Int,
     totalScheduledHabitsCount: Int,
+    remainingHabitsCount: Int,
+    missedHabitsCount: Int,
+    skippedHabitsCount: Int,
     habitProgress: Float,
     completedGoalsCount: Int = 0,
     totalGoalsCount: Int = 0,
@@ -360,12 +363,11 @@ fun TodayHeader(
 
                     Spacer(modifier = Modifier.height(2.dp))
 
-                    val remainingHabits = (totalScheduledHabitsCount - completedHabitsCount).coerceAtLeast(0)
                     val remainingText = when {
-                        totalScheduledHabitsCount == 0 -> "Rest day • Bonus activities can still be logged"
-                        isAllCompleted -> "All caught up for today! 🎉"
-                        remainingHabits == 1 -> "1 habit remaining"
-                        else -> "$remainingHabits habits remaining"
+                        totalScheduledHabitsCount == 0 -> "Rest day"
+                        isAllCompleted -> "All caught up"
+                        remainingHabitsCount == 1 -> "1 habit remaining"
+                        else -> "$remainingHabitsCount habits remaining"
                     }
                     val remainingColor = when {
                         isAllCompleted -> Color(0xFF2E7D32)
@@ -379,6 +381,17 @@ fun TodayHeader(
                         fontWeight = FontWeight.Medium,
                         color = remainingColor
                     )
+
+                    if (missedHabitsCount > 0 || skippedHabitsCount > 0) {
+                        Text(
+                            text = listOfNotNull(
+                                "$missedHabitsCount missed".takeIf { missedHabitsCount > 0 },
+                                "$skippedHabitsCount skipped".takeIf { skippedHabitsCount > 0 }
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
                     // Secondary daily goals progress if any
                     if (totalGoalsCount > 0) {

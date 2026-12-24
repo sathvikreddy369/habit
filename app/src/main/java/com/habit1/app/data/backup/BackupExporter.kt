@@ -62,7 +62,8 @@ class BackupExporter(
                 goals = goals,
                 subtasks = subtasks,
                 reviews = reviews,
-                aggregates = aggregates
+                aggregates = aggregates,
+                events = database.calendarEventDao().getAll()
             )
         }
 
